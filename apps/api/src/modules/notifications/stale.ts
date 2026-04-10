@@ -1,0 +1,157 @@
+import { and, eq, lt, sql } from 'drizzle-orm';
+import { leads, users, branches, customers } from '@crm/db';
+import type { AppDb } from '../../lib/db.js';
+import { createNotificationsRepo } from './repo.js';
+import { DAY_MS } from '../../lib/time.js';
+import {
+  formatStale24h,
+  formatStale24hGroup,
+  formatHot3d,
+  formatHot3dAdmin,
+  type LeadInfo,
+  type SaleInfo,
+} from '@crm/telegram/templates';
+
+const TERMINAL_STATUSES = ['purchased', 'lost'];
+const HOT_EXCLUDED_STATUSES = ['purchased', 'lost', 'closing', 'deposit', 'installment'];
+
+async function buildLeadInfo(db: AppDb, lead: typeof leads.$inferSelect): Promise<LeadInfo> {
+  const customer = await db.query.customers.findFirst({ where: eq(customers.id, lead.customerId) });
+  return {
+    customerName: customer?.fullName ?? 'Chưa có tên',
+    customerPhone: customer?.phone ?? '',
+    customerArea: customer?.area ?? null,
+    sourceId: lead.sourceId,
+    priority: lead.priority,
+    vehicleNames: [],
+  };
+}
+
+export async function checkStaleLeads(db: AppDb): Promise<{ alerted: number }> {
+  const repo = createNotificationsRepo(db);
+  const cutoff = Date.now() - DAY_MS;
+
+  const staleLeads = await db
+    .select()
+    .from(leads)
+    .where(
+      and(
+        sql`${leads.status} NOT IN ('purchased', 'lost')`,
+        lt(leads.lastStatusAt, cutoff),
+        sql`${leads.assignedSaleId} IS NOT NULL`,
+      ),
+    );
+
+  let alerted = 0;
+
+  for (const lead of staleLeads) {
+    const exists = await repo.existsRecent('lead_stale_24h', lead.id, DAY_MS);
+    if (exists) continue;
+
+    const sale = await db.query.users.findFirst({ where: eq(users.id, lead.assignedSaleId!) });
+    if (!sale) continue;
+
+    const saleInfo: SaleInfo = { displayName: sale.displayName };
+    const leadInfo = await buildLeadInfo(db, lead);
+    const days = Math.floor((Date.now() - lead.lastStatusAt) / DAY_MS);
+
+    if (sale.telegramChatId) {
+      await repo.insert({
+        type: 'lead_stale_24h',
+        targetChatId: sale.telegramChatId,
+        targetUserId: sale.id,
+        relatedLeadId: lead.id,
+        payload: formatStale24h(saleInfo, leadInfo, days),
+      });
+    }
+
+    if (lead.branchId) {
+      const branch = await db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
+      if (branch?.telegramGroupId) {
+        await repo.insert({
+          type: 'lead_stale_24h_group',
+          targetChatId: branch.telegramGroupId,
+          relatedLeadId: lead.id,
+          payload: formatStale24hGroup(saleInfo, leadInfo, days),
+        });
+      }
+    }
+
+    alerted++;
+  }
+
+  return { alerted };
+}
+
+export async function checkHotLeads(db: AppDb): Promise<{ alerted: number }> {
+  const repo = createNotificationsRepo(db);
+  const cutoff = Date.now() - 3 * DAY_MS;
+
+  const hotLeads = await db
+    .select()
+    .from(leads)
+    .where(
+      and(
+        eq(leads.priority, 'hot'),
+        sql`${leads.status} NOT IN ('purchased', 'lost', 'closing', 'deposit', 'installment')`,
+        lt(leads.lastStatusAt, cutoff),
+        sql`${leads.assignedSaleId} IS NOT NULL`,
+      ),
+    );
+
+  let alerted = 0;
+
+  for (const lead of hotLeads) {
+    const exists = await repo.existsRecent('lead_hot_3d', lead.id, DAY_MS);
+    if (exists) continue;
+
+    const sale = await db.query.users.findFirst({ where: eq(users.id, lead.assignedSaleId!) });
+    if (!sale) continue;
+
+    const saleInfo: SaleInfo = { displayName: sale.displayName };
+    const leadInfo = await buildLeadInfo(db, lead);
+    const days = Math.floor((Date.now() - lead.lastStatusAt) / DAY_MS);
+
+    if (sale.telegramChatId) {
+      await repo.insert({
+        type: 'lead_hot_3d',
+        targetChatId: sale.telegramChatId,
+        targetUserId: sale.id,
+        relatedLeadId: lead.id,
+        payload: formatHot3d(saleInfo, leadInfo, days),
+      });
+    }
+
+    if (lead.branchId) {
+      const admins = await db
+        .select()
+        .from(users)
+        .where(and(eq(users.role, 'admin'), eq(users.branchId, lead.branchId), eq(users.active, true)));
+      for (const admin of admins) {
+        if (admin.telegramChatId) {
+          await repo.insert({
+            type: 'lead_hot_3d_admin',
+            targetChatId: admin.telegramChatId,
+            targetUserId: admin.id,
+            relatedLeadId: lead.id,
+            payload: formatHot3dAdmin(saleInfo, leadInfo, days),
+          });
+        }
+      }
+
+      const branch = await db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
+      if (branch?.telegramGroupId) {
+        await repo.insert({
+          type: 'lead_hot_3d_group',
+          targetChatId: branch.telegramGroupId,
+          relatedLeadId: lead.id,
+          payload: formatHot3d(saleInfo, leadInfo, days),
+        });
+      }
+    }
+
+    alerted++;
+  }
+
+  return { alerted };
+}
