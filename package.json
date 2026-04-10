@@ -20,7 +20,7 @@
     "db:delete:local:": "rm -rf apps/api/.wrangler/state/v3/d1",
     "deploy:api": "cd apps/api && CLOUDFLARE_ACCOUNT_ID=fa2d121bef68dce48efd907dcc068dfb npx wrangler deploy",
     "deploy:web": "cd apps/web && VITE_API_URL=https://api-crm.vinfastviethung.com/api/v1 npx vite build && CLOUDFLARE_ACCOUNT_ID=fa2d121bef68dce48efd907dcc068dfb npx wrangler pages deploy dist --project-name crm-vfvh --commit-dirty=true",
-    "deploy": "pnpm deploy:api && pnpm deploy:web"
+    "deploy:all": "pnpm run deploy:api && pnpm run deploy:web"
   },
   "devDependencies": {
     "prettier": "3.3.3",
