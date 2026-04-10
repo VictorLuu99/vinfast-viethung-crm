@@ -17,7 +17,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (username: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<AuthUser | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -26,16 +26,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function refresh() {
+  async function refresh(): Promise<AuthUser | null> {
     try {
       const body = await api.get<{ user: AuthUser }>('/auth/me');
       setUser(body.user);
+      return body.user;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         setUser(null);
       } else {
         console.error(e);
       }
+      return null;
     } finally {
       setLoading(false);
     }

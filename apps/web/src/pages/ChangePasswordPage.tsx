@@ -30,8 +30,10 @@ export function ChangePasswordPage() {
     setSubmitting(true);
     try {
       await api.post('/auth/change-password', { oldPassword, newPassword });
-      await refresh();
-      navigate({ to: '/' });
+      const updated = await refresh();
+      if (updated && !updated.mustChangePassword) {
+        navigate({ to: '/' });
+      }
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
       else setError('Lỗi không xác định');
