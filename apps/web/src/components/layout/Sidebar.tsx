@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { Home, List } from 'lucide-react';
+import { Home, List, Trophy, HeartPulse, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
-  to: '/' | '/leads';
+  to: '/' | '/leads' | '/follow-up' | '/leaderboard' | '/bind-telegram';
   label: string;
   icon: typeof Home;
   roles: Array<'super_admin' | 'admin' | 'marketing' | 'sale'>;
@@ -13,6 +13,9 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/', label: 'Tổng quan', icon: Home, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
   { to: '/leads', label: 'Lead', icon: List, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
+  { to: '/follow-up', label: 'Cần chăm sóc', icon: HeartPulse, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
+  { to: '/leaderboard', label: 'Xếp hạng', icon: Trophy, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
+  { to: '/bind-telegram', label: 'Telegram', icon: MessageCircle, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
 ];
 
 export function Sidebar() {

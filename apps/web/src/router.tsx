@@ -7,7 +7,9 @@ import {
 import { LoginPage } from '@/pages/LoginPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { LeadsPage } from '@/pages/LeadsPage';
-import { PlaceholderHomePage } from '@/pages/PlaceholderHomePage';
+import { HomePage } from '@/pages/HomePage';
+import { LeaderboardPage } from '@/pages/LeaderboardPage';
+import { FollowUpPage } from '@/pages/FollowUpPage';
 import { BindTelegramPage } from '@/pages/BindTelegramPage';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppShell } from '@/components/layout/AppShell';
@@ -45,7 +47,7 @@ const appRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
-  component: PlaceholderHomePage,
+  component: HomePage,
 });
 
 const leadsRoute = createRoute({
@@ -60,10 +62,22 @@ const bindTelegramRoute = createRoute({
   component: BindTelegramPage,
 });
 
+const leaderboardRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/leaderboard',
+  component: LeaderboardPage,
+});
+
+const followUpRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/follow-up',
+  component: FollowUpPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
-  appRoute.addChildren([indexRoute, leadsRoute, bindTelegramRoute]),
+  appRoute.addChildren([indexRoute, leadsRoute, bindTelegramRoute, leaderboardRoute, followUpRoute]),
 ]);
 
 export const router = createRouter({ routeTree });
