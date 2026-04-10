@@ -19,19 +19,22 @@ Expand the existing catalog module. All mutating endpoints require `super_admin`
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/vehicle-models` | any authenticated | List models. Default: `active=true` only. Query `?all=true`: include inactive (admin only) |
+| `GET` | `/vehicle-models` | any authenticated | List models. Returns all by default (preserves existing behavior). Query `?active=true` to filter active-only |
 | `POST` | `/vehicle-models` | admin, super_admin | Create a new vehicle model |
-| `PUT` | `/vehicle-models/:id` | admin, super_admin | Update model fields |
+| `PATCH` | `/vehicle-models/:id` | admin, super_admin | Partial update of model fields |
 | `PATCH` | `/vehicle-models/:id/toggle-active` | admin, super_admin | Toggle `active` flag |
 
 #### Module Structure
 
-Add `repo.ts`, `service.ts`, and `access.ts` to the catalog module, following the same pattern as other modules (users, branches, etc.).
+Add `repo.ts` and `service.ts` to the catalog module, following the branches module pattern. Use `requireRole('super_admin', 'admin')` middleware directly in routes (no separate `access.ts` — the access logic is simple enough).
 
-- **`access.ts`**: Middleware checking role is `super_admin` or `admin`
 - **`repo.ts`**: DB queries — list (with optional active filter), getById, insert, update, toggleActive
 - **`service.ts`**: Business logic — validate uniqueness of name, delegate to repo
-- **`routes.ts`**: Expand existing routes file with new endpoints
+- **`routes.ts`**: Expand existing routes file with new endpoints, using `requireRole` middleware
+
+Note: Catalog routes are mounted at `/api/v1` in `app.ts`, so endpoints resolve to `/api/v1/vehicle-models`.
+
+New vehicle model IDs use ULIDs (via `newId()` from `@crm/shared`), consistent with the rest of the codebase. Existing seed data uses slug IDs which remain valid.
 
 ### Shared Schemas (packages/shared)
 
@@ -58,11 +61,13 @@ No migration needed. Existing `vehicle_models` table has all required columns.
 
 #### Sidebar
 
-Add "Dong xe" menu item visible only to `admin` and `super_admin` roles. Place it in the management section of the sidebar.
+Add "Dong xe" nav item in `apps/web/src/components/layout/Sidebar.tsx`:
+- Add path to the `NavItem['to']` union type
+- Add entry to `navItems` array with `roles: ['super_admin', 'admin']`
 
-#### Route: `/vehicle-models`
+#### Route: `/admin/vehicle-models`
 
-New page at `src/routes/_authenticated/vehicle-models/index.tsx` (following TanStack Router file-based routing).
+New page component at `apps/web/src/pages/VehicleModelsAdminPage.tsx`. Register route in `apps/web/src/router.tsx` using `createRoute` with `getParentRoute: () => appRoute` and path `/admin/vehicle-models`, following the existing `/admin/users` and `/admin/branches` pattern.
 
 **Page layout:**
 - Header with title "Quan ly dong xe" and "Them dong xe" button
@@ -83,9 +88,9 @@ After any mutation (create/update/toggle), invalidate `['vehicle-models']` query
 
 ### Access Control
 
-- **API**: `access.ts` middleware on mutation routes checks `super_admin` or `admin`
-- **Web**: Route guard on `/vehicle-models` page, sidebar item hidden for non-admin roles
-- **GET endpoint**: Available to all authenticated users, but `?all=true` param only works for admin roles
+- **API**: `requireRole('super_admin', 'admin')` middleware on mutation routes
+- **Web**: Route guard on `/admin/vehicle-models` page, sidebar item hidden for non-admin roles
+- **GET endpoint**: Available to all authenticated users; `?active=true` filter available to anyone
 
 ## Out of Scope
 
