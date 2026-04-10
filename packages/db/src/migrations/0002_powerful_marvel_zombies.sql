@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `is_show` integer DEFAULT true NOT NULL;

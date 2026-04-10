@@ -34,6 +34,7 @@ export const users = sqliteTable(
     telegramUsername: text('telegram_username'),
     phone: text('phone'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    isShow: integer('is_show', { mode: 'boolean' }).notNull().default(true),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

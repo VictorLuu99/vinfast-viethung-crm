@@ -48,6 +48,7 @@ export const updateUserInputSchema = z.object({
   phone: z.string().nullable().optional(),
   branchId: idSchema.nullable().optional(),
   active: z.boolean().optional(),
+  isShow: z.boolean().optional(),
 });
 
 export const resetPasswordInputSchema = z.object({

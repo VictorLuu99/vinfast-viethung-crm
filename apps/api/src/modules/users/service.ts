@@ -45,7 +45,7 @@ export async function updateUserService(
   deps: UsersServiceDeps,
   actor: AuthedUser,
   targetId: string,
-  patch: { fullName?: string; displayName?: string; phone?: string | null; branchId?: string | null; active?: boolean },
+  patch: { fullName?: string; displayName?: string; phone?: string | null; branchId?: string | null; active?: boolean; isShow?: boolean },
 ) {
   const target = await deps.repo.getById(targetId);
   if (!target) throw new NotFoundError('User not found');

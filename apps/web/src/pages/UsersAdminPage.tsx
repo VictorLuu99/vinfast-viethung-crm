@@ -67,6 +67,12 @@ export function UsersAdminPage() {
       api.post(`/users/${id}/reset-password`, { newPassword }),
   });
 
+  const archiveMut = useMutation({
+    mutationFn: ({ id }: { id: string }) =>
+      api.patch(`/users/${id}`, { isShow: false }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-users'] }),
+  });
+
   function resetForm() {
     setUsername('');
     setPassword('');
@@ -195,6 +201,18 @@ export function UsersAdminPage() {
                   >
                     Reset PW
                   </Button>
+                  {!u.active && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        if (confirm(`Lưu trữ user "${u.fullName}"? User sẽ không hiển thị nữa.`))
+                          archiveMut.mutate({ id: u.id });
+                      }}
+                    >
+                      Lưu trữ
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}

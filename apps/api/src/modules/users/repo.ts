@@ -6,6 +6,7 @@ export function createUsersRepo(db: AppDb) {
   return {
     async list(filters: { role?: string; branchId?: string; active?: boolean }) {
       const clauses = [];
+      clauses.push(eq(users.isShow, true));
       if (filters.role) clauses.push(eq(users.role, filters.role));
       if (filters.branchId) clauses.push(eq(users.branchId, filters.branchId));
       if (filters.active !== undefined) clauses.push(eq(users.active, filters.active));
