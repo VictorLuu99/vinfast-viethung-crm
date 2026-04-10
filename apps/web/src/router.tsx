@@ -16,6 +16,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { UsersAdminPage } from '@/pages/UsersAdminPage';
 import { BranchesAdminPage } from '@/pages/BranchesAdminPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { GuidePage } from '@/pages/GuidePage';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -95,6 +96,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const guideRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/guide',
+  component: GuidePage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
@@ -107,6 +114,7 @@ const routeTree = rootRoute.addChildren([
     usersAdminRoute,
     branchesAdminRoute,
     settingsRoute,
+    guideRoute,
   ]),
 ]);
 
