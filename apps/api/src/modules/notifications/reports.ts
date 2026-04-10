@@ -3,6 +3,7 @@ import { leads, users, branches, systemSettings } from '@crm/db';
 import type { AppDb } from '../../lib/db.js';
 import { createNotificationsRepo } from './repo.js';
 import { DAY_MS } from '../../lib/time.js';
+import { computeMetrics } from '../../lib/metrics.js';
 import {
   formatDailyReport,
   formatCeoDailyReport,
@@ -11,43 +12,6 @@ import {
   type DailyReportData,
   type CeoDailyReportData,
 } from '@crm/telegram/templates';
-
-async function computeMetrics(
-  db: AppDb,
-  branchId: string | null,
-  windowStart: number,
-  windowEnd: number,
-) {
-  const branchFilter = branchId ? eq(leads.branchId, branchId) : undefined;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const count = async (extraFilters: any[]) => {
-    const filters = branchFilter ? [branchFilter, ...extraFilters] : extraFilters;
-    const result = await db
-      .select({ c: sql<number>`COUNT(*)` })
-      .from(leads)
-      .where(filters.length > 1 ? and(...filters) : filters[0]);
-    return Number(result[0]?.c ?? 0);
-  };
-
-  const newLeads = await count([gte(leads.receivedAt, windowStart), lt(leads.receivedAt, windowEnd)]);
-  const closed = await count([
-    eq(leads.status, 'purchased'),
-    gte(leads.closedAt, windowStart),
-    lt(leads.closedAt, windowEnd),
-  ]);
-  const hotUnresolved = await count([
-    eq(leads.priority, 'hot'),
-    sql`${leads.status} NOT IN ('purchased','lost','closing','deposit','installment')`,
-  ]);
-  const stale24h = await count([
-    sql`${leads.status} NOT IN ('purchased','lost')`,
-    sql`${leads.lastStatusAt} < ${Date.now() - DAY_MS}`,
-  ]);
-  const uncontacted = await count([eq(leads.status, 'uncontacted')]);
-
-  return { newLeads, closed, hotUnresolved, stale24h, uncontacted };
-}
 
 export async function sendDailyReports(db: AppDb): Promise<{ sent: number }> {
   const repo = createNotificationsRepo(db);
