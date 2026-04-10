@@ -1,0 +1,102 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+
+export interface LeadListItem {
+  lead: {
+    id: string;
+    status: string;
+    priority: string;
+    assignedSaleId: string | null;
+    branchId: string | null;
+    receivedAt: number;
+    lastStatusAt: number;
+    saleNote: string | null;
+    adminNote: string | null;
+  };
+  customer: {
+    id: string;
+    phone: string;
+    fullName: string | null;
+    area: string | null;
+  };
+}
+
+export interface LeadsListResponse {
+  leads: LeadListItem[];
+  pagination: { page: number; pageSize: number; total: number };
+}
+
+export function useLeadsList(filters: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) {
+    if (v !== undefined && v !== '') params.set(k, String(v));
+  }
+  return useQuery({
+    queryKey: ['leads', Object.fromEntries(params)],
+    queryFn: () => api.get<LeadsListResponse>(`/leads?${params.toString()}`),
+  });
+}
+
+export function useLeadDetail(id: string | null) {
+  return useQuery({
+    enabled: !!id,
+    queryKey: ['leads', 'detail', id],
+    queryFn: () => api.get<any>(`/leads/${id}`),
+  });
+}
+
+export function useCreateLead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: any) => api.post<{ lead: any; duplicateWarning: any }>('/leads', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
+
+export function useAcceptLead(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ ok: true }>(`/leads/${id}/accept`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
+
+export function useChangeStatus(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { status: string; note?: string | null }) =>
+      api.post<{ ok: true }>(`/leads/${id}/status`, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
+
+export function useAssignLead(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (saleId: string) => api.post<{ ok: true }>(`/leads/${id}/assign`, { saleId }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
+
+export function useClosePurchase(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      vehicleModelId: string;
+      color: string;
+      salePrice: number;
+      paymentMethod: 'cash' | 'installment';
+      invoiceNumber?: string | null;
+    }) => api.post<{ lead: any }>(`/leads/${id}/close-purchase`, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
+
+export function useAddNote(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { content: string; type: 'sale' | 'admin' }) =>
+      api.post<{ ok: true }>(`/leads/${id}/note`, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
