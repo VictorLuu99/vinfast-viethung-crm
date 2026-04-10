@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import type { CloudflareBindings, RequestContext } from './env.js';
 import { onErrorHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/logger.js';
@@ -15,6 +16,19 @@ export function createApp() {
   const app = new Hono<{ Bindings: CloudflareBindings; Variables: RequestContext }>();
 
   app.onError(onErrorHandler);
+  app.use(
+    '*',
+    cors({
+      origin: [
+        'https://app.vinfastviethung.com',
+        'https://crm-vfvh.pages.dev',
+        'http://localhost:5173',
+      ],
+      credentials: true,
+      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['Content-Type'],
+    }),
+  );
   app.use('*', requestLogger);
 
   app.get('/api/v1/health', (c) => c.json({ ok: true, ts: Date.now() }));
