@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
+import logoSrc from '@/assets/logo.png';
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -48,6 +49,9 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/20 p-4">
       <Card className="w-full max-w-sm p-6">
+        <div className="mb-4 flex justify-center">
+          <img src={logoSrc} alt="VinFast Việt Hùng" className="h-16 w-auto" />
+        </div>
         <h1 className="mb-6 text-center text-xl font-semibold">Đăng nhập CRM</h1>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
