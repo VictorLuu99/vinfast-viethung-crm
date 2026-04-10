@@ -8,7 +8,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "crm_vfvh"
-database_id = "d50d1cf0-8de4-4a49-a6df-550d94af951b"
+database_id = "637d467f-8822-42c0-b5ea-4870ceb21def"
 migrations_dir = "../../packages/db/src/migrations"
 
 [vars]
