@@ -17,6 +17,7 @@ import { UsersAdminPage } from '@/pages/UsersAdminPage';
 import { BranchesAdminPage } from '@/pages/BranchesAdminPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { GuidePage } from '@/pages/GuidePage';
+import { VehicleModelsAdminPage } from '@/pages/VehicleModelsAdminPage';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -96,6 +97,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const vehicleModelsAdminRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/vehicle-models',
+  component: VehicleModelsAdminPage,
+});
+
 const guideRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/guide',
@@ -114,6 +121,7 @@ const routeTree = rootRoute.addChildren([
     usersAdminRoute,
     branchesAdminRoute,
     settingsRoute,
+    vehicleModelsAdminRoute,
     guideRoute,
   ]),
 ]);
