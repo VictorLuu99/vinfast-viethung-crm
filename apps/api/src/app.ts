@@ -6,6 +6,7 @@ import { authRoutes } from './modules/auth/routes.js';
 import { branchesRoutes } from './modules/branches/routes.js';
 import { usersRoutes } from './modules/users/routes.js';
 import { customersRoutes } from './modules/customers/routes.js';
+import { leadsRoutes } from './modules/leads/routes.js';
 
 export function createApp() {
   const app = new Hono<{ Bindings: CloudflareBindings; Variables: RequestContext }>();
@@ -19,6 +20,7 @@ export function createApp() {
   app.route('/api/v1/branches', branchesRoutes);
   app.route('/api/v1/users', usersRoutes);
   app.route('/api/v1/customers', customersRoutes);
+  app.route('/api/v1/leads', leadsRoutes);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Route not found' } }, 404));
 

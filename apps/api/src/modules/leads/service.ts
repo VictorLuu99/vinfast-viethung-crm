@@ -1,0 +1,453 @@
+import { newId } from '@crm/shared/utils/ulid';
+import { BadRequestError, NotFoundError, ConflictError } from '../../lib/errors.js';
+import type { LeadsRepo } from './repo.js';
+import type { CustomersRepo } from '../customers/repo.js';
+import type { UsersRepo } from '../users/repo.js';
+import type { AppDb } from '../../lib/db.js';
+import type { LeadRow } from '@crm/db';
+import {
+  assertCanViewLead,
+  assertCanEditLeadInfo,
+  assertCanChangeStatus,
+  assertCanClosePurchase,
+  assertCanAssign,
+} from './access.js';
+import { emitLeadAssigned, emitLeadPurchased, type LeadEventContext } from './events.js';
+import type {
+  CreateLeadInput,
+  ClosePurchaseInput,
+  ListLeadsQuery,
+} from '@crm/shared/schemas';
+import type { AuthedUser } from '../../env.js';
+
+export interface LeadsServiceDeps {
+  db: AppDb;
+  leadsRepo: LeadsRepo;
+  customersRepo: CustomersRepo;
+  usersRepo: UsersRepo;
+}
+
+export interface CreateLeadResult {
+  lead: LeadRow;
+  duplicateWarning: null | {
+    customerId: string;
+    previousLeads: Array<{
+      id: string;
+      status: string;
+      assignedSaleId: string | null;
+      createdAt: number;
+    }>;
+  };
+}
+
+export async function createLeadService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  input: CreateLeadInput,
+): Promise<CreateLeadResult> {
+  if (!['super_admin', 'admin', 'marketing'].includes(actor.role)) {
+    throw new BadRequestError('Not allowed to create leads');
+  }
+
+  const now = Date.now();
+
+  // Validate assigned sale if provided
+  let branchId: string | null = input.branchId ?? null;
+  if (input.assignToSaleId) {
+    const sale = await deps.usersRepo.getById(input.assignToSaleId);
+    if (!sale || sale.role !== 'sale' || !sale.active) {
+      throw new BadRequestError('Invalid assignee (must be an active sale)');
+    }
+    branchId = branchId ?? sale.branchId;
+    if (actor.role === 'admin' && actor.branchId !== sale.branchId) {
+      throw new BadRequestError('Admin cannot assign leads to sales outside own branch');
+    }
+  }
+
+  // Upsert customer
+  const customerId = input.mergeIntoCustomerId ?? newId();
+  const { customer, isNew } = await deps.customersRepo.upsertByPhone(
+    input.phone,
+    {
+      fullName: input.fullName,
+      area: input.area ?? null,
+      notes: null,
+      firstSeenAt: now,
+      lastSeenAt: now,
+      totalLeads: 0,
+      hasPurchased: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+    customerId,
+  );
+
+  // Build duplicateWarning BEFORE inserting the new lead
+  let duplicateWarning: CreateLeadResult['duplicateWarning'] = null;
+  if (!isNew && !input.mergeIntoCustomerId) {
+    const prior = await deps.customersRepo.listLeadsForCustomer(customer.id);
+    duplicateWarning = {
+      customerId: customer.id,
+      previousLeads: prior.map((l) => ({
+        id: l.id,
+        status: l.status,
+        assignedSaleId: l.assignedSaleId,
+        createdAt: l.createdAt,
+      })),
+    };
+  }
+
+  // Insert lead — ALWAYS uncontacted, per spec 3.3 and 5.1
+  const leadId = newId();
+  const lead = await deps.leadsRepo.insertLead({
+    id: leadId,
+    customerId: customer.id,
+    branchId,
+    assignedSaleId: input.assignToSaleId ?? null,
+    sourceId: input.sourceId,
+    status: 'uncontacted',
+    priority: input.priority,
+    receivedAt: now,
+    assignedAt: input.assignToSaleId ? now : null,
+    acceptedAt: null,
+    lastStatusAt: now,
+    saleNote: null,
+    adminNote: input.adminNote ?? null,
+    closedAt: null,
+    createdBy: actor.id,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await deps.customersRepo.incrementLeadCount(customer.id);
+
+  if (input.vehicleModelIds && input.vehicleModelIds.length > 0) {
+    await deps.leadsRepo.insertVehicleInterests(leadId, input.vehicleModelIds);
+  }
+
+  // Activities
+  await deps.leadsRepo.insertActivity({
+    id: newId(),
+    leadId,
+    userId: actor.id,
+    type: 'created',
+  });
+
+  if (input.assignToSaleId) {
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'assigned',
+      toValue: JSON.stringify({ saleId: input.assignToSaleId }),
+    });
+    const ctx: LeadEventContext = { db: deps.db, actorId: actor.id };
+    await emitLeadAssigned(ctx, lead, input.assignToSaleId);
+  }
+
+  return { lead, duplicateWarning };
+}
+
+export async function assignLeadService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+  saleId: string,
+) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+  assertCanAssign(actor, lead);
+
+  const sale = await deps.usersRepo.getById(saleId);
+  if (!sale || sale.role !== 'sale' || !sale.active) {
+    throw new BadRequestError('Invalid sale');
+  }
+  if (actor.role === 'admin' && actor.branchId !== sale.branchId) {
+    throw new BadRequestError('Cannot assign to sale outside own branch');
+  }
+
+  const previousSaleId = lead.assignedSaleId;
+  const now = Date.now();
+  await deps.leadsRepo.updateLead(leadId, {
+    assignedSaleId: saleId,
+    branchId: sale.branchId,
+    assignedAt: lead.assignedAt ?? now,
+    // do NOT change status here — spec 5.1: lead stays uncontacted until /accept
+  });
+
+  await deps.leadsRepo.insertActivity({
+    id: newId(),
+    leadId,
+    userId: actor.id,
+    type: previousSaleId ? 'reassigned' : 'assigned',
+    fromValue: previousSaleId ? JSON.stringify({ saleId: previousSaleId }) : null,
+    toValue: JSON.stringify({ saleId }),
+  });
+
+  const updated = await deps.leadsRepo.getById(leadId);
+  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id };
+  if (updated) await emitLeadAssigned(ctx, updated, saleId);
+}
+
+export async function acceptLeadService(deps: LeadsServiceDeps, actor: AuthedUser, leadId: string) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+  // Only the assigned sale (or super_admin/admin of same branch) can accept
+  if (actor.role === 'sale' && actor.id !== lead.assignedSaleId) {
+    throw new BadRequestError('Only the assigned sale can accept this lead');
+  }
+  if (actor.role === 'marketing') {
+    throw new BadRequestError('Marketing cannot accept leads');
+  }
+  if (lead.status !== 'uncontacted') {
+    throw new BadRequestError(`Lead is already in status '${lead.status}' — cannot accept`);
+  }
+
+  const now = Date.now();
+  await deps.leadsRepo.updateLead(leadId, {
+    status: 'new',
+    acceptedAt: now,
+    lastStatusAt: now,
+  });
+
+  await deps.leadsRepo.insertActivity({
+    id: newId(),
+    leadId,
+    userId: actor.id,
+    type: 'accepted',
+    fromValue: JSON.stringify({ status: 'uncontacted' }),
+    toValue: JSON.stringify({ status: 'new' }),
+  });
+}
+
+export async function changeStatusService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+  newStatus: string,
+  note: string | null,
+) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+  assertCanChangeStatus(actor, lead);
+
+  if (lead.status === newStatus) {
+    throw new BadRequestError('Lead is already in that status');
+  }
+  if (lead.status === 'purchased' || lead.status === 'lost') {
+    throw new BadRequestError('Cannot change status of a closed lead');
+  }
+  if (newStatus === 'purchased') {
+    throw new BadRequestError('Use /close-purchase to mark as purchased');
+  }
+  if (newStatus === 'uncontacted') {
+    throw new BadRequestError('Cannot revert to uncontacted');
+  }
+
+  const now = Date.now();
+  await deps.leadsRepo.updateLead(leadId, {
+    status: newStatus,
+    lastStatusAt: now,
+    saleNote: note ?? lead.saleNote,
+    closedAt: newStatus === 'lost' ? now : lead.closedAt,
+  });
+
+  await deps.leadsRepo.insertActivity({
+    id: newId(),
+    leadId,
+    userId: actor.id,
+    type: 'status_changed',
+    fromValue: JSON.stringify({ status: lead.status }),
+    toValue: JSON.stringify({ status: newStatus }),
+    content: note ?? null,
+  });
+}
+
+export async function addNoteService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+  content: string,
+  type: 'sale' | 'admin',
+) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+
+  if (type === 'sale') {
+    assertCanChangeStatus(actor, lead); // same rule as status change
+    await deps.leadsRepo.updateLead(leadId, {
+      saleNote: content,
+      lastStatusAt: Date.now(), // note refreshes stale timer
+    });
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'sale_note_added',
+      content,
+    });
+  } else {
+    // admin note — canEditLeadInfo applies
+    assertCanEditLeadInfo(actor, lead);
+    await deps.leadsRepo.updateLead(leadId, { adminNote: content });
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'admin_note_added',
+      content,
+    });
+  }
+}
+
+export async function changePriorityService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+  newPriority: 'hot' | 'warm' | 'cold',
+) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+  assertCanEditLeadInfo(actor, lead);
+
+  if (lead.priority === newPriority) return;
+  await deps.leadsRepo.updateLead(leadId, { priority: newPriority });
+  await deps.leadsRepo.insertActivity({
+    id: newId(),
+    leadId,
+    userId: actor.id,
+    type: 'priority_changed',
+    fromValue: JSON.stringify({ priority: lead.priority }),
+    toValue: JSON.stringify({ priority: newPriority }),
+  });
+}
+
+export async function updateLeadInfoService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+  patch: {
+    fullName?: string;
+    area?: string | null;
+    sourceId?: string;
+    vehicleModelIds?: string[];
+    priority?: 'hot' | 'warm' | 'cold';
+    adminNote?: string | null;
+  },
+) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+  assertCanEditLeadInfo(actor, lead);
+
+  // fullName/area are on customer table
+  if (patch.fullName !== undefined || patch.area !== undefined) {
+    await deps.customersRepo.updateCustomer(lead.customerId, {
+      fullName: patch.fullName,
+      area: patch.area,
+    });
+  }
+
+  const leadPatch: Partial<Parameters<typeof deps.leadsRepo.updateLead>[1]> = {};
+  if (patch.sourceId !== undefined) leadPatch.sourceId = patch.sourceId;
+  if (patch.priority !== undefined) leadPatch.priority = patch.priority;
+  if (patch.adminNote !== undefined) leadPatch.adminNote = patch.adminNote;
+
+  if (Object.keys(leadPatch).length > 0) {
+    await deps.leadsRepo.updateLead(leadId, leadPatch);
+  }
+
+  if (patch.vehicleModelIds) {
+    await deps.leadsRepo.replaceVehicleInterests(leadId, patch.vehicleModelIds);
+  }
+}
+
+export async function closePurchaseService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+  input: ClosePurchaseInput,
+) {
+  const lead = await deps.leadsRepo.getById(leadId);
+  if (!lead) throw new NotFoundError('Lead not found');
+  assertCanClosePurchase(actor, lead);
+
+  if (lead.status === 'purchased') {
+    throw new ConflictError('Lead already purchased');
+  }
+  if (lead.status === 'lost') {
+    throw new BadRequestError('Cannot purchase a lost lead');
+  }
+
+  const now = Date.now();
+  const purchasedAt = input.purchasedAt ?? now;
+
+  // D1 sequential writes (no transaction). Status check above mitigates the most common race.
+  await deps.leadsRepo.insertPurchase({
+    leadId: lead.id,
+    vehicleModelId: input.vehicleModelId,
+    color: input.color ?? null,
+    salePrice: input.salePrice,
+    paymentMethod: input.paymentMethod,
+    invoiceNumber: input.invoiceNumber ?? null,
+    purchasedAt,
+    createdBy: actor.id,
+  });
+
+  await deps.leadsRepo.updateLead(lead.id, {
+    status: 'purchased',
+    lastStatusAt: now,
+    closedAt: now,
+  });
+
+  await deps.customersRepo.markPurchased(lead.customerId);
+
+  await deps.leadsRepo.insertActivity({
+    id: newId(),
+    leadId: lead.id,
+    userId: actor.id,
+    type: 'status_changed',
+    fromValue: JSON.stringify({ status: lead.status }),
+    toValue: JSON.stringify({ status: 'purchased' }),
+    content: JSON.stringify({
+      vehicleModelId: input.vehicleModelId,
+      salePrice: input.salePrice,
+      paymentMethod: input.paymentMethod,
+    }),
+  });
+
+  const updated = await deps.leadsRepo.getById(lead.id);
+  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id };
+  if (updated) await emitLeadPurchased(ctx, updated);
+
+  return updated!;
+}
+
+export async function listLeadsService(deps: LeadsServiceDeps, actor: AuthedUser, query: ListLeadsQuery) {
+  const forceSaleId = actor.role === 'sale' ? actor.id : undefined;
+  return deps.leadsRepo.list({
+    status: query.status,
+    priority: query.priority,
+    branchId: query.branchId,
+    saleId: query.saleId,
+    sourceId: query.sourceId,
+    q: query.q,
+    dateFrom: query.dateFrom,
+    dateTo: query.dateTo,
+    sort: query.sort,
+    page: query.page,
+    pageSize: query.pageSize,
+    forceSaleId,
+  });
+}
+
+export async function getLeadDetailService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  leadId: string,
+) {
+  const detail = await deps.leadsRepo.getLeadDetail(leadId);
+  if (!detail) throw new NotFoundError('Lead not found');
+  assertCanViewLead(actor, detail.lead);
+  const activities = await deps.leadsRepo.listActivities(leadId);
+  return { ...detail, activities };
+}
