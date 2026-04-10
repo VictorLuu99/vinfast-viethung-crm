@@ -1,0 +1,78 @@
+import { newId } from '@crm/shared/utils/ulid';
+import { ConflictError, NotFoundError } from '../../lib/errors.js';
+import { hashPassword } from '../../lib/password.js';
+import { assertCanCreateUser, assertCanManageUser } from './access.js';
+import type { UsersRepo } from './repo.js';
+import type { CreateUserInput } from '@crm/shared/schemas';
+import type { AuthedUser } from '../../env.js';
+
+export interface UsersServiceDeps {
+  repo: UsersRepo;
+}
+
+export async function createUserService(
+  deps: UsersServiceDeps,
+  actor: AuthedUser,
+  input: CreateUserInput,
+) {
+  assertCanCreateUser(actor, { role: input.role, branchId: input.branchId });
+
+  const existing = await deps.repo.getByUsername(input.username);
+  if (existing) throw new ConflictError('Username already taken');
+
+  const now = Date.now();
+  const passwordHash = await hashPassword(input.password);
+
+  return deps.repo.create({
+    id: newId(),
+    username: input.username,
+    passwordHash,
+    mustChangePassword: true,
+    fullName: input.fullName,
+    displayName: input.displayName,
+    role: input.role,
+    branchId: input.branchId,
+    telegramChatId: null,
+    telegramUsername: null,
+    phone: input.phone ?? null,
+    active: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+export async function updateUserService(
+  deps: UsersServiceDeps,
+  actor: AuthedUser,
+  targetId: string,
+  patch: { fullName?: string; displayName?: string; phone?: string | null; branchId?: string | null; active?: boolean },
+) {
+  const target = await deps.repo.getById(targetId);
+  if (!target) throw new NotFoundError('User not found');
+  assertCanManageUser(actor, { id: target.id, role: target.role, branchId: target.branchId });
+  await deps.repo.update(targetId, patch);
+}
+
+export async function resetPasswordService(
+  deps: UsersServiceDeps,
+  actor: AuthedUser,
+  targetId: string,
+  newPassword: string,
+) {
+  const target = await deps.repo.getById(targetId);
+  if (!target) throw new NotFoundError('User not found');
+  assertCanManageUser(actor, { id: target.id, role: target.role, branchId: target.branchId });
+  const passwordHash = await hashPassword(newPassword);
+  await deps.repo.update(targetId, { passwordHash, mustChangePassword: true });
+}
+
+export async function listUsersService(
+  deps: UsersServiceDeps,
+  filters: { role?: string; branchId?: string; active?: boolean },
+) {
+  return deps.repo.list(filters);
+}
+
+export async function salesWithLoadService(deps: UsersServiceDeps) {
+  return deps.repo.salesWithLoad();
+}
