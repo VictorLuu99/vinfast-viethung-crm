@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Eye, EyeOff } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,7 @@ export function UsersAdminPage() {
   const [role, setRole] = useState<string>('sale');
   const [branchId, setBranchId] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const createMut = useMutation({
     mutationFn: (data: any) => api.post('/users', data),
@@ -73,6 +75,7 @@ export function UsersAdminPage() {
     setRole('sale');
     setBranchId('');
     setError(null);
+    setShowPassword(false);
   }
 
   async function handleCreate() {
@@ -112,7 +115,20 @@ export function UsersAdminPage() {
             <div className="space-y-3">
               <div><Label>Họ tên *</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
               <div><Label>Username *</Label><Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="vd: linh.cs5" /></div>
-              <div><Label>Mật khẩu *</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+              <div>
+                <Label>Mật khẩu *</Label>
+                <div className="relative">
+                  <Input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="viethung2026" />
+                  <button
+                    type="button"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowPassword(!showPassword)}
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
               <div><Label>Display name</Label><Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Tự tạo nếu để trống" /></div>
               <div>
                 <Label>Vai trò</Label>

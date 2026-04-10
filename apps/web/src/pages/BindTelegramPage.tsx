@@ -42,7 +42,7 @@ export function BindTelegramPage() {
         )}
 
         <div className="space-y-2 text-sm text-muted-foreground">
-          <p><strong>Bước 1:</strong> Mở Telegram, tìm bot <code>@vfvh_crm_bot</code></p>
+          <p><strong>Bước 1:</strong> Mở Telegram, tìm bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline">@vfvh_crm_bot</a></p>
           <p><strong>Bước 2:</strong> Gửi lệnh <code>/start</code> cho bot</p>
           <p><strong>Bước 3:</strong> Bot sẽ trả về Chat ID. Nhập vào ô dưới đây:</p>
         </div>

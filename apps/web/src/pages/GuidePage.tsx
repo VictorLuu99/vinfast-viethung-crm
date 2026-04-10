@@ -88,7 +88,7 @@ function GuideTelegram() {
 
         <h3 className="font-semibold">Cho nhân viên (Sale / Marketing / Admin)</h3>
         <Step n={1}>
-          Mở Telegram, tìm bot <code className="bg-muted px-1 rounded">@vfvh_crm_bot</code> (tên bot do CEO cung cấp)
+          Mở Telegram, tìm bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline">@vfvh_crm_bot</a> (tên bot do CEO cung cấp)
         </Step>
         <Step n={2}>
           Gửi lệnh <code className="bg-muted px-1 rounded">/start</code> cho bot
