@@ -1,0 +1,154 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { leads, users } from '@crm/db';
+import type { AppDb } from '../../lib/db.js';
+import { DAY_MS } from '../../lib/time.js';
+
+export function createReportsRepo(db: AppDb) {
+  return {
+    /** Status distribution: count leads per status, optionally scoped by branch */
+    async statusDistribution(branchId?: string) {
+      const where = branchId ? eq(leads.branchId, branchId) : undefined;
+      return db
+        .select({
+          status: leads.status,
+          count: sql<number>`COUNT(*)`.as('count'),
+        })
+        .from(leads)
+        .where(where)
+        .groupBy(leads.status);
+    },
+
+    /** Source distribution: count leads per source */
+    async sourceDistribution(branchId?: string) {
+      const where = branchId ? eq(leads.branchId, branchId) : undefined;
+      return db
+        .select({
+          sourceId: leads.sourceId,
+          count: sql<number>`COUNT(*)`.as('count'),
+        })
+        .from(leads)
+        .where(where)
+        .groupBy(leads.sourceId);
+    },
+
+    /** Per-branch totals for comparison chart */
+    async branchComparison() {
+      return db
+        .select({
+          branchId: leads.branchId,
+          total: sql<number>`COUNT(*)`.as('total'),
+          closed: sql<number>`SUM(CASE WHEN ${leads.status} = 'purchased' THEN 1 ELSE 0 END)`.as('closed'),
+        })
+        .from(leads)
+        .groupBy(leads.branchId);
+    },
+
+    /** Sales performance: per-sale breakdown */
+    async salesPerformance(branchId?: string) {
+      const where = branchId ? eq(leads.branchId, branchId) : undefined;
+      const rows = await db
+        .select({
+          saleId: leads.assignedSaleId,
+          total: sql<number>`COUNT(*)`.as('total'),
+          purchased: sql<number>`SUM(CASE WHEN ${leads.status} = 'purchased' THEN 1 ELSE 0 END)`.as('purchased'),
+          closing: sql<number>`SUM(CASE WHEN ${leads.status} = 'closing' THEN 1 ELSE 0 END)`.as('closing'),
+          considering: sql<number>`SUM(CASE WHEN ${leads.status} = 'considering' THEN 1 ELSE 0 END)`.as('considering'),
+          visited: sql<number>`SUM(CASE WHEN ${leads.status} = 'visited' THEN 1 ELSE 0 END)`.as('visited'),
+          installment: sql<number>`SUM(CASE WHEN ${leads.status} = 'installment' THEN 1 ELSE 0 END)`.as('installment'),
+          deposit: sql<number>`SUM(CASE WHEN ${leads.status} = 'deposit' THEN 1 ELSE 0 END)`.as('deposit'),
+          newStatus: sql<number>`SUM(CASE WHEN ${leads.status} = 'new' THEN 1 ELSE 0 END)`.as('new_status'),
+          noAnswer: sql<number>`SUM(CASE WHEN ${leads.status} = 'no_answer' THEN 1 ELSE 0 END)`.as('no_answer'),
+          lost: sql<number>`SUM(CASE WHEN ${leads.status} = 'lost' THEN 1 ELSE 0 END)`.as('lost'),
+          uncontacted: sql<number>`SUM(CASE WHEN ${leads.status} = 'uncontacted' THEN 1 ELSE 0 END)`.as('uncontacted'),
+          hasNote: sql<number>`SUM(CASE WHEN ${leads.saleNote} IS NOT NULL THEN 1 ELSE 0 END)`.as('has_note'),
+        })
+        .from(leads)
+        .where(where)
+        .groupBy(leads.assignedSaleId);
+
+      // Enrich with sale display names
+      const enriched = [];
+      for (const row of rows) {
+        if (!row.saleId) continue;
+        const sale = await db.query.users.findFirst({ where: eq(users.id, row.saleId) });
+        if (!sale) continue;
+        const total = Number(row.total);
+        const purchased = Number(row.purchased);
+        const closeRate = total > 0 ? ((purchased / total) * 100).toFixed(1) : '0.0';
+        const noteRate = total > 0 ? ((Number(row.hasNote) / total) * 100).toFixed(1) : '0.0';
+
+        let rank: string;
+        const cr = parseFloat(closeRate);
+        if (cr >= 20) rank = '★★★ Xuất sắc';
+        else if (cr >= 10) rank = '★★ Tốt';
+        else if (cr >= 5) rank = '★ Khá';
+        else rank = '⚠️ Cần cải thiện';
+
+        enriched.push({
+          saleId: row.saleId,
+          displayName: sale.displayName,
+          branchId: sale.branchId,
+          total,
+          purchased,
+          closing: Number(row.closing),
+          considering: Number(row.considering),
+          visited: Number(row.visited),
+          installment: Number(row.installment),
+          deposit: Number(row.deposit),
+          newStatus: Number(row.newStatus),
+          noAnswer: Number(row.noAnswer),
+          lost: Number(row.lost),
+          uncontacted: Number(row.uncontacted),
+          hasNote: Number(row.hasNote),
+          closeRate: parseFloat(closeRate),
+          noteRate: parseFloat(noteRate),
+          rank,
+        });
+      }
+
+      return enriched.sort((a, b) => b.closeRate - a.closeRate);
+    },
+
+    /** Follow-up needed: 5 categories of leads that need attention */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async followUpNeeded(branchId?: string, saleId?: string) {
+      const now = Date.now();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const base = (extraWhere: any[]) => {
+        const filters = [...extraWhere];
+        if (branchId) filters.push(eq(leads.branchId, branchId));
+        if (saleId) filters.push(eq(leads.assignedSaleId, saleId));
+        return filters.length > 1 ? and(...filters) : filters[0];
+      };
+
+      const [uncontacted, stale24h, hot3d, considering7d, new14d] = await Promise.all([
+        db.select({ c: sql<number>`COUNT(*)` }).from(leads).where(base([eq(leads.status, 'uncontacted')])),
+        db.select({ c: sql<number>`COUNT(*)` }).from(leads).where(base([
+          sql`${leads.status} NOT IN ('purchased','lost')`,
+          sql`${leads.lastStatusAt} < ${now - DAY_MS}`,
+        ])),
+        db.select({ c: sql<number>`COUNT(*)` }).from(leads).where(base([
+          eq(leads.priority, 'hot'),
+          sql`${leads.status} NOT IN ('purchased','lost','closing','deposit','installment')`,
+          sql`${leads.lastStatusAt} < ${now - 3 * DAY_MS}`,
+        ])),
+        db.select({ c: sql<number>`COUNT(*)` }).from(leads).where(base([
+          eq(leads.status, 'considering'),
+          sql`${leads.lastStatusAt} < ${now - 7 * DAY_MS}`,
+        ])),
+        db.select({ c: sql<number>`COUNT(*)` }).from(leads).where(base([
+          eq(leads.status, 'new'),
+          sql`${leads.lastStatusAt} < ${now - 14 * DAY_MS}`,
+        ])),
+      ]);
+
+      return {
+        uncontacted: Number(uncontacted[0]?.c ?? 0),
+        stale24h: Number(stale24h[0]?.c ?? 0),
+        hot3d: Number(hot3d[0]?.c ?? 0),
+        considering7d: Number(considering7d[0]?.c ?? 0),
+        new14d: Number(new14d[0]?.c ?? 0),
+      };
+    },
+  };
+}
