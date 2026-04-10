@@ -80,3 +80,23 @@ pnpm --filter @crm/e2e test
 See [`docs/superpowers/plans/2026-04-10-subplan1-foundation-core-lead-pipeline.md`](docs/superpowers/plans/2026-04-10-subplan1-foundation-core-lead-pipeline.md) for the full task breakdown.
 
 Sub-plans 2–4 (notifications, dashboards, deploy) are written after this sub-plan ships.
+
+## Scope of sub-plan 2
+
+- Telegram Bot API client (`packages/telegram/`)
+- Notification dispatch via `notification_log` with 3-attempt retry
+- Lead assigned DM to Sale (when Sale has bound Telegram)
+- Purchase celebration to CS group + CEO group
+- Stale lead check: 24h no update → DM Sale + group CS (dedup per 24h)
+- Hot lead check: 3d no activity → DM Sale + DM Admin + group CS (dedup per 24h)
+- Daily/Weekly/Monthly reports via Cloudflare Cron Triggers
+- Bind Telegram self-service (API + web page at /bind-telegram)
+- 5 cron triggers configured in wrangler.toml
+
+### Telegram setup
+
+1. Create a bot via [@BotFather](https://t.me/BotFather)
+2. Set `TELEGRAM_BOT_TOKEN` via `wrangler secret put TELEGRAM_BOT_TOKEN`
+3. Set `ceo_group_chat_id` in `system_settings` table
+4. Set `telegram_group_id` on each branch row
+5. Users bind their chat ID at `/bind-telegram`
