@@ -1,0 +1,29 @@
+{
+  "name": "@crm/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./seeds/minimal": "./src/seeds/minimal.ts",
+    "./seeds/test": "./src/seeds/test.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "generate": "drizzle-kit generate",
+    "lint": "eslint src --ext .ts",
+    "test": "echo 'no tests in db package'"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.35.0",
+    "@crm/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.26.0",
+    "@cloudflare/workers-types": "4.20241004.0",
+    "better-sqlite3": "11.3.0",
+    "@types/better-sqlite3": "7.6.11"
+  }
+}
