@@ -1,11 +1,21 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { CloudflareBindings, RequestContext } from '../../env.js';
-import { requireAuth, getUser } from '../../middleware/requireAuth.js';
+import { requireAuth } from '../../middleware/requireAuth.js';
 import { requireRole } from '../../middleware/requireRole.js';
 import { createDb } from '../../lib/db.js';
-import { leadSources, vehicleModels, systemSettings } from '@crm/db';
-import { eq } from 'drizzle-orm';
+import { leadSources, systemSettings } from '@crm/db';
+import { createCatalogRepo } from './repo.js';
+import {
+  createVehicleModelInputSchema,
+  updateVehicleModelInputSchema,
+} from '@crm/shared';
+import {
+  listVehicleModelsService,
+  createVehicleModelService,
+  updateVehicleModelService,
+  toggleVehicleModelActiveService,
+} from './service.js';
 
 export const catalogRoutes = new Hono<{ Bindings: CloudflareBindings; Variables: RequestContext }>();
 
@@ -18,11 +28,36 @@ catalogRoutes.get('/lead-sources', async (c) => {
   return c.json({ sources: rows });
 });
 
-// Vehicle models
+// Vehicle models — list
 catalogRoutes.get('/vehicle-models', async (c) => {
-  const db = createDb(c.env.DB);
-  const rows = await db.select().from(vehicleModels);
+  const repo = createCatalogRepo(createDb(c.env.DB));
+  const rows = await listVehicleModelsService({ repo });
   return c.json({ models: rows });
+});
+
+// Vehicle models — create (admin only)
+catalogRoutes.post('/vehicle-models', requireRole('super_admin', 'admin'), async (c) => {
+  const input = createVehicleModelInputSchema.parse(await c.req.json());
+  const repo = createCatalogRepo(createDb(c.env.DB));
+  const row = await createVehicleModelService({ repo }, input);
+  return c.json({ model: row }, 201);
+});
+
+// Vehicle models — update (admin only)
+catalogRoutes.patch('/vehicle-models/:id', requireRole('super_admin', 'admin'), async (c) => {
+  const id = c.req.param('id');
+  const input = updateVehicleModelInputSchema.parse(await c.req.json());
+  const repo = createCatalogRepo(createDb(c.env.DB));
+  await updateVehicleModelService({ repo }, id, input);
+  return c.json({ ok: true });
+});
+
+// Vehicle models — toggle active (admin only)
+catalogRoutes.patch('/vehicle-models/:id/toggle-active', requireRole('super_admin', 'admin'), async (c) => {
+  const id = c.req.param('id');
+  const repo = createCatalogRepo(createDb(c.env.DB));
+  const result = await toggleVehicleModelActiveService({ repo }, id);
+  return c.json(result);
 });
 
 // System settings (SuperAdmin only for write)

@@ -20,6 +20,7 @@ import {
   users as usersTable,
   leads as leadsTable,
   customers as customersTable,
+  vehicleModels as vehicleModelsTable,
 } from './schema.js';
 
 export type BranchRow = typeof branchesTable.$inferSelect;
@@ -30,3 +31,5 @@ export type LeadRow = typeof leadsTable.$inferSelect;
 export type LeadInsert = typeof leadsTable.$inferInsert;
 export type CustomerRow = typeof customersTable.$inferSelect;
 export type CustomerInsert = typeof customersTable.$inferInsert;
+export type VehicleModelRow = typeof vehicleModelsTable.$inferSelect;
+export type VehicleModelInsert = typeof vehicleModelsTable.$inferInsert;
