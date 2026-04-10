@@ -12,8 +12,8 @@ database_id = "d50d1cf0-8de4-4a49-a6df-550d94af951b"
 migrations_dir = "../../packages/db/src/migrations"
 
 [vars]
-ENVIRONMENT = "development"
-APP_URL = "http://localhost:5173"
+ENVIRONMENT = "production"
+APP_URL = "https://crm-vfvh.pages.dev"
 
 # Cron triggers (UTC times; VN = UTC+7):
 # */5  = dispatch pending notifications
