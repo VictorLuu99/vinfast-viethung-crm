@@ -1,15 +1,18 @@
 import { Hono } from 'hono';
 import type { CloudflareBindings, RequestContext } from './env.js';
-import { errorHandler } from './middleware/errorHandler.js';
+import { onErrorHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/logger.js';
+import { authRoutes } from './modules/auth/routes.js';
 
 export function createApp() {
   const app = new Hono<{ Bindings: CloudflareBindings; Variables: RequestContext }>();
 
-  app.use('*', errorHandler);
+  app.onError(onErrorHandler);
   app.use('*', requestLogger);
 
   app.get('/api/v1/health', (c) => c.json({ ok: true, ts: Date.now() }));
+
+  app.route('/api/v1/auth', authRoutes);
 
   // Modules will be mounted here in later phases.
 
