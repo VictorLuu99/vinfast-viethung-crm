@@ -9,6 +9,8 @@ export interface InsertNotification {
   targetUserId?: string | null;
   relatedLeadId?: string | null;
   payload: string;
+  /** Telegram Forum topic thread ID. Null/undefined = General topic or DM. */
+  targetThreadId?: number | null;
   scheduledAt?: number;
 }
 
@@ -24,6 +26,7 @@ export function createNotificationsRepo(db: AppDb) {
         targetUserId: noti.targetUserId ?? null,
         relatedLeadId: noti.relatedLeadId ?? null,
         payload: noti.payload,
+        targetThreadId: noti.targetThreadId ?? null,
         status: 'pending',
         attempts: 0,
         lastError: null,

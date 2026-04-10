@@ -40,6 +40,7 @@ export async function sendDailyReports(db: AppDb): Promise<{ sent: number }> {
     await repo.insert({
       type: 'daily_report_cs',
       targetChatId: branch.telegramGroupId,
+      targetThreadId: branch.telegramTopicId,
       payload: formatDailyReport(data),
     });
     sent++;
@@ -135,6 +136,7 @@ export async function sendWeeklyReports(db: AppDb): Promise<{ sent: number }> {
     await repo.insert({
       type: 'weekly_report_cs',
       targetChatId: branch.telegramGroupId,
+      targetThreadId: branch.telegramTopicId,
       payload: formatWeeklyReport({
         branchName: branch.name, weekRange, totalLeads: m.newLeads, totalClosed: m.closed,
         closeRate: rate, prevCloseRate: prevRate, topSales, hotRemaining: m.hotUnresolved, staleRemaining: m.stale24h,

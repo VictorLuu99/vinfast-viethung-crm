@@ -18,6 +18,7 @@ const updateInput = z.object({
   name: z.string().min(1).max(100).optional(),
   address: z.string().max(200).nullable().optional(),
   telegramGroupId: z.string().nullable().optional(),
+  telegramTopicId: z.number().int().nullable().optional(),
   active: z.boolean().optional(),
 });
 

@@ -15,7 +15,7 @@ export async function dispatchPendingNotifications(deps: DispatchDeps): Promise<
   let failed = 0;
 
   for (const noti of pending) {
-    const result = await sendTelegramMessage(noti.targetChatId, noti.payload, deps.botToken);
+    const result = await sendTelegramMessage(noti.targetChatId, noti.payload, deps.botToken, noti.targetThreadId);
     if (result.ok) {
       await deps.repo.markSent(noti.id);
       sent++;

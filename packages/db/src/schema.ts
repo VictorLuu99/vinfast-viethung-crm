@@ -9,6 +9,8 @@ export const branches = sqliteTable('branches', {
   name: text('name').notNull(),
   address: text('address'),
   telegramGroupId: text('telegram_group_id'),
+  /** Telegram Forum topic thread ID for this branch (used when group has Topics enabled) */
+  telegramTopicId: integer('telegram_topic_id'),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
@@ -199,6 +201,8 @@ export const notificationLog = sqliteTable(
     targetUserId: text('target_user_id').references(() => users.id),
     relatedLeadId: text('related_lead_id').references(() => leads.id),
     payload: text('payload').notNull(),
+    /** Telegram Forum topic thread ID. Null = General topic or DM. */
+    targetThreadId: integer('target_thread_id'),
     status: text('status').notNull().default('pending'),
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),

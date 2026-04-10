@@ -106,7 +106,13 @@ function GuideTelegram() {
           Hiện thông báo xanh "Kết nối thành công!" là xong. Từ giờ sẽ nhận DM qua Telegram.
         </Step>
 
-        <h3 className="font-semibold mt-4">Cho CEO — Setup Telegram Bot và Group</h3>
+        <h3 className="font-semibold mt-4">Cho CEO — Setup Telegram Bot và Group (Topics)</h3>
+
+        <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900 mb-3">
+          <strong>Kiến trúc mới:</strong> Dùng 1 supergroup duy nhất với <strong>Topics</strong> (Forum mode).
+          Mỗi cơ sở CS1–CS6 là 1 topic riêng. Tin chốt xe gửi vào General. Đơn giản hơn tạo 6 group riêng!
+        </div>
+
         <Step n={1}>
           <strong>Tạo Bot:</strong> Mở Telegram → tìm <code className="bg-muted px-1 rounded">@BotFather</code> → gửi <code>/newbot</code> → đặt tên và username cho bot → nhận <strong>Bot Token</strong>
         </Step>
@@ -116,21 +122,34 @@ function GuideTelegram() {
           Paste token nhận được từ BotFather
         </Step>
         <Step n={3}>
-          <strong>Tạo group cho mỗi cơ sở:</strong> Tạo group Telegram cho CS1, CS2... CS6. Thêm bot vào mỗi group.
+          <strong>Tạo 1 supergroup:</strong> Tạo 1 group Telegram (VD: "CRM VinFast Việt Hùng") → vào Settings → bật <strong>Topics</strong> (Forum mode). Thêm bot vào group.
           <br />
-          Lấy Group ID: thêm bot <code className="bg-muted px-1 rounded">@RawDataBot</code> vào group → nó sẽ gửi tin nhắn chứa <code>"chat":&#123;"id":-100xxxxx&#125;</code> → đó là Group ID.
+          Lấy Group ID: thêm bot <code className="bg-muted px-1 rounded">@RawDataBot</code> vào group → gửi tin nhắn bất kỳ → bot trả về <code>"chat":&#123;"id":-100xxxxx&#125;</code> → đó là Group ID.
         </Step>
         <Step n={4}>
-          <strong>Cập nhật Group ID cho mỗi cơ sở:</strong> Vào <strong>Cơ sở</strong> → chỉnh sửa → dán Group ID vào ô "Telegram Group ID"
+          <strong>Tạo Topics:</strong> Trong group vừa tạo, tạo 6 topics: "CS1", "CS2", "CS3", "CS4", "CS5", "CS6".
+          <br />
+          Lấy Topic ID: gửi 1 tin nhắn trong mỗi topic → forward tin đó cho <code className="bg-muted px-1 rounded">@RawDataBot</code> → xem <code>"message_thread_id"</code> → đó là Topic ID (VD: 2, 3, 4...).
         </Step>
         <Step n={5}>
-          <strong>Tạo group CEO:</strong> Tạo 1 group riêng cho CEO. Lấy Group ID tương tự.
+          <strong>Cập nhật trong CRM:</strong> Vào <strong>Cơ sở</strong> → chỉnh sửa từng CS:
+          <ul className="list-disc ml-5 mt-1 space-y-1">
+            <li><strong>Telegram Group ID</strong>: nhập Group ID (giống nhau cho tất cả 6 CS)</li>
+            <li><strong>Telegram Topic ID</strong>: nhập Topic ID riêng của CS đó</li>
+          </ul>
         </Step>
         <Step n={6}>
-          <strong>Cấu hình CEO Group:</strong> Vào <strong>Cài đặt</strong> → nhập Group ID vào ô <code>CEO Telegram Group ID</code> → Lưu
+          <strong>Cấu hình CEO:</strong> Vào <strong>Cài đặt</strong> → nhập Group ID vào ô <code>CEO Telegram Group ID</code> → Lưu.
+          <br />
+          Báo cáo CEO sẽ gửi vào General topic. Tin chốt xe cũng gửi vào General.
         </Step>
         <Step n={7}>
-          <strong>Test:</strong> Tạo 1 lead thử → gán cho Sale đã kết nối Telegram → Sale nhận được DM = thành công!
+          <strong>Test:</strong>
+          <ul className="list-disc ml-5 mt-1 space-y-1">
+            <li>Tạo 1 lead thử → gán cho Sale đã kết nối Telegram → Sale nhận DM = OK</li>
+            <li>Đợi cron chạy (hoặc test thủ công) → báo cáo ngày hiện trong topic CS tương ứng = OK</li>
+            <li>Chốt 1 xe → tin chúc mừng hiện trong General = OK</li>
+          </ul>
         </Step>
       </div>
     </Section>

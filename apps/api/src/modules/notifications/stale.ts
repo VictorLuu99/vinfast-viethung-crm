@@ -71,6 +71,7 @@ export async function checkStaleLeads(db: AppDb): Promise<{ alerted: number }> {
         await repo.insert({
           type: 'lead_stale_24h_group',
           targetChatId: branch.telegramGroupId,
+          targetThreadId: branch.telegramTopicId,
           relatedLeadId: lead.id,
           payload: formatStale24hGroup(saleInfo, leadInfo, days),
         });
@@ -144,6 +145,7 @@ export async function checkHotLeads(db: AppDb): Promise<{ alerted: number }> {
         await repo.insert({
           type: 'lead_hot_3d_group',
           targetChatId: branch.telegramGroupId,
+          targetThreadId: branch.telegramTopicId,
           relatedLeadId: lead.id,
           payload: formatHot3d(saleInfo, leadInfo, days),
         });

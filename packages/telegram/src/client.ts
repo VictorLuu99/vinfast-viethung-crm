@@ -11,21 +11,27 @@ export async function sendTelegramMessage(
   chatId: string,
   text: string,
   botToken: string,
+  /** Telegram Forum topic thread ID. When set, message is sent to a specific topic. Omit for General/DM. */
+  messageThreadId?: number | null,
 ): Promise<TelegramResult> {
   try {
     const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
+    const payload: Record<string, unknown> = {
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML',
+    };
+    if (messageThreadId != null) {
+      payload.message_thread_id = messageThreadId;
+    }
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: 'HTML',
-      }),
+      body: JSON.stringify(payload),
     });
-    const body = (await res.json()) as { ok: boolean; description?: string };
-    if (!body.ok) {
-      return { ok: false, error: body.description ?? 'Unknown Telegram error' };
+    const resBody = (await res.json()) as { ok: boolean; description?: string };
+    if (!resBody.ok) {
+      return { ok: false, error: resBody.description ?? 'Unknown Telegram error' };
     }
     return { ok: true };
   } catch (e) {
