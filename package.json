@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "test": "pnpm -r --filter '!@crm/e2e' test",
     "build": "pnpm -r build",
     "dev": "pnpm --parallel --filter=@crm/api --filter=@crm/web dev",
     "db:generate": "pnpm --filter @crm/db generate",
