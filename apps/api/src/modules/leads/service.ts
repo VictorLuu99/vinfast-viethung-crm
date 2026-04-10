@@ -25,6 +25,7 @@ export interface LeadsServiceDeps {
   leadsRepo: LeadsRepo;
   customersRepo: CustomersRepo;
   usersRepo: UsersRepo;
+  appUrl?: string;
 }
 
 export interface CreateLeadResult {
@@ -141,7 +142,7 @@ export async function createLeadService(
       type: 'assigned',
       toValue: JSON.stringify({ saleId: input.assignToSaleId }),
     });
-    const ctx: LeadEventContext = { db: deps.db, actorId: actor.id };
+    const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
     await emitLeadAssigned(ctx, lead, input.assignToSaleId);
   }
 
@@ -185,7 +186,7 @@ export async function assignLeadService(
   });
 
   const updated = await deps.leadsRepo.getById(leadId);
-  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id };
+  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
   if (updated) await emitLeadAssigned(ctx, updated, saleId);
 }
 
@@ -416,7 +417,7 @@ export async function closePurchaseService(
   });
 
   const updated = await deps.leadsRepo.getById(lead.id);
-  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id };
+  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
   if (updated) await emitLeadPurchased(ctx, updated);
 
   return updated!;

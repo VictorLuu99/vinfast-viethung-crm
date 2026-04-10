@@ -42,6 +42,7 @@ function deps(c: { env: CloudflareBindings }) {
     leadsRepo: createLeadsRepo(db),
     customersRepo: createCustomersRepo(db),
     usersRepo: createUsersRepo(db),
+    appUrl: c.env.APP_URL,
   };
 }
 

@@ -27,6 +27,8 @@ export default defineWorkersConfig({
           bindings: {
             ENVIRONMENT: 'test',
             JWT_SECRET: 'test-secret-do-not-use-in-prod-0123456789',
+            TELEGRAM_BOT_TOKEN: 'test-telegram-token',
+            APP_URL: 'http://test.local',
             TEST_MIGRATIONS: migrationFiles,
           },
         },

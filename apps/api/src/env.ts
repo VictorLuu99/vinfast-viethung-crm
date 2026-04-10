@@ -4,6 +4,8 @@ export interface CloudflareBindings {
   DB: D1Database;
   ENVIRONMENT: 'development' | 'staging' | 'production' | 'test';
   JWT_SECRET: string;
+  TELEGRAM_BOT_TOKEN: string;
+  APP_URL: string;
 }
 
 export interface AuthedUser {

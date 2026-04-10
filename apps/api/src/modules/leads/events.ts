@@ -1,27 +1,124 @@
-/**
- * Stub event emitters. Sub-plan 2 will wire these to notification_log inserts.
- * For sub-plan 1 they are no-ops but retain the call sites so we don't have to
- * touch service code later.
- */
-
 import type { AppDb } from '../../lib/db.js';
 import type { LeadRow } from '@crm/db';
+import { createNotificationsRepo } from '../notifications/repo.js';
+import { users, branches, customers, leads, leadPurchases, vehicleModels, systemSettings } from '@crm/db';
+import { eq, and, sql } from 'drizzle-orm';
+import {
+  formatLeadAssigned,
+  formatPurchaseCelebration,
+  type LeadInfo,
+  type SaleInfo,
+} from '@crm/telegram/templates';
 
 export interface LeadEventContext {
   db: AppDb;
   actorId: string;
+  appUrl?: string;
+}
+
+async function buildLeadInfo(db: AppDb, lead: LeadRow): Promise<LeadInfo> {
+  const customer = await db.query.customers.findFirst({ where: eq(customers.id, lead.customerId) });
+  return {
+    customerName: customer?.fullName ?? 'Chưa có tên',
+    customerPhone: customer?.phone ?? '',
+    customerArea: customer?.area ?? null,
+    sourceId: lead.sourceId,
+    priority: lead.priority,
+    vehicleNames: [],
+  };
 }
 
 export async function emitLeadAssigned(
-  _ctx: LeadEventContext,
-  _lead: LeadRow,
-  _assignedToUserId: string,
+  ctx: LeadEventContext,
+  lead: LeadRow,
+  assignedToUserId: string,
 ): Promise<void> {
-  // TODO(sub-plan 2): insert notification_log { type: 'lead_assigned' }
+  const sale = await ctx.db.query.users.findFirst({ where: eq(users.id, assignedToUserId) });
+  if (!sale?.telegramChatId) return;
+
+  const leadInfo = await buildLeadInfo(ctx.db, lead);
+  const saleInfo: SaleInfo = { displayName: sale.displayName };
+  const text = formatLeadAssigned(saleInfo, leadInfo, ctx.appUrl, lead.id);
+
+  const repo = createNotificationsRepo(ctx.db);
+  await repo.insert({
+    type: 'lead_assigned',
+    targetChatId: sale.telegramChatId,
+    targetUserId: assignedToUserId,
+    relatedLeadId: lead.id,
+    payload: text,
+  });
 }
 
-export async function emitLeadPurchased(_ctx: LeadEventContext, _lead: LeadRow): Promise<void> {
-  // TODO(sub-plan 2): insert purchase celebration notifications
+export async function emitLeadPurchased(ctx: LeadEventContext, lead: LeadRow): Promise<void> {
+  const repo = createNotificationsRepo(ctx.db);
+  const sale = lead.assignedSaleId
+    ? await ctx.db.query.users.findFirst({ where: eq(users.id, lead.assignedSaleId) })
+    : null;
+  const saleInfo: SaleInfo = { displayName: sale?.displayName ?? 'Unknown' };
+  const leadInfo = await buildLeadInfo(ctx.db, lead);
+
+  const purchase = await ctx.db.query.leadPurchases.findFirst({
+    where: eq(leadPurchases.leadId, lead.id),
+  });
+  const vehicle = purchase
+    ? await ctx.db.query.vehicleModels.findFirst({ where: eq(vehicleModels.id, purchase.vehicleModelId) })
+    : null;
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const branchTotal = lead.branchId
+    ? Number(
+        (
+          await ctx.db
+            .select({ c: sql<number>`COUNT(*)` })
+            .from(leads)
+            .where(
+              and(
+                eq(leads.branchId, lead.branchId),
+                eq(leads.status, 'purchased'),
+                sql`${leads.closedAt} >= ${monthStart}`,
+              ),
+            )
+        )[0]?.c ?? 0,
+      )
+    : 0;
+
+  const text = formatPurchaseCelebration(
+    saleInfo,
+    leadInfo,
+    vehicle?.name ?? 'Không rõ',
+    purchase?.color ?? null,
+    purchase?.salePrice ?? 0,
+    purchase?.paymentMethod ?? 'cash',
+    branchTotal,
+  );
+
+  // CS group
+  if (lead.branchId) {
+    const branch = await ctx.db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
+    if (branch?.telegramGroupId) {
+      await repo.insert({
+        type: 'purchase_celebration_cs',
+        targetChatId: branch.telegramGroupId,
+        relatedLeadId: lead.id,
+        payload: text,
+      });
+    }
+  }
+
+  // CEO group
+  const ceoSetting = await ctx.db.query.systemSettings.findFirst({
+    where: eq(systemSettings.key, 'ceo_group_chat_id'),
+  });
+  if (ceoSetting?.value) {
+    await repo.insert({
+      type: 'purchase_celebration_ceo',
+      targetChatId: ceoSetting.value,
+      relatedLeadId: lead.id,
+      payload: text,
+    });
+  }
 }
 
 export async function emitLeadMerged(
@@ -29,5 +126,5 @@ export async function emitLeadMerged(
   _primaryLead: LeadRow,
   _mergedLeadIds: string[],
 ): Promise<void> {
-  // TODO(sub-plan 2): optional notification
+  // No notification for merge in MVP
 }

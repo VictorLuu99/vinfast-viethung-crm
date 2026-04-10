@@ -18,7 +18,8 @@
     "drizzle-orm": "0.35.0",
     "zod": "3.23.8",
     "@crm/shared": "workspace:*",
-    "@crm/db": "workspace:*"
+    "@crm/db": "workspace:*",
+    "@crm/telegram": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "4.20241004.0",
