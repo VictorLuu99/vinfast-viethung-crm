@@ -9,6 +9,7 @@ import { customersRoutes } from './modules/customers/routes.js';
 import { leadsRoutes } from './modules/leads/routes.js';
 import { reportsRoutes } from './modules/reports/routes.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
+import { telegramWebhookRoutes } from './modules/telegram/webhook.js';
 
 export function createApp() {
   const app = new Hono<{ Bindings: CloudflareBindings; Variables: RequestContext }>();
@@ -25,6 +26,7 @@ export function createApp() {
   app.route('/api/v1/leads', leadsRoutes);
   app.route('/api/v1/reports', reportsRoutes);
   app.route('/api/v1', catalogRoutes);
+  app.route('/api/v1/telegram', telegramWebhookRoutes);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Route not found' } }, 404));
 
