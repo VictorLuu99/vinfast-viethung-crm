@@ -9,6 +9,7 @@ import { StatusChangePopover } from './StatusChangePopover';
 import { ClosePurchaseDialog } from './ClosePurchaseDialog';
 import { AddNoteDialog } from './AddNoteDialog';
 import { useAuth } from '@/hooks/useAuth';
+import { CheckCircle2, Phone, MapPin } from 'lucide-react';
 
 interface Props {
   leadId: string | null;
@@ -28,25 +29,43 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="w-full max-w-lg overflow-y-auto">
+      <SheetContent>
         <SheetHeader>
-          <SheetTitle>Chi tiết Lead</SheetTitle>
+          <SheetTitle>Chi tiet Lead</SheetTitle>
         </SheetHeader>
-        {isLoading && <div className="p-4 text-muted-foreground">Đang tải…</div>}
+        {isLoading && (
+          <div className="flex items-center justify-center py-12 text-muted-foreground">
+            Dang tai...
+          </div>
+        )}
         {data && (
-          <div className="space-y-4 py-4">
-            <div>
-              <h2 className="text-lg font-semibold">
-                {PRIORITY_EMOJI[data.lead.priority]} {data.customer?.fullName ?? '—'}
-              </h2>
-              <p className="font-mono text-sm text-muted-foreground">{data.customer?.phone}</p>
-              <p className="text-sm text-muted-foreground">
-                {data.customer?.area ?? ''} · Ưu tiên {PRIORITY_LABEL[data.lead.priority]}
-              </p>
-              <div className="mt-2">
-                <Badge className={cn(STATUS_COLORS[data.lead.status])}>
-                  {STATUS_LABELS[data.lead.status]}
-                </Badge>
+          <div className="space-y-4">
+            {/* Customer info card */}
+            <div className="rounded-xl bg-muted/40 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-semibold truncate">
+                    {PRIORITY_EMOJI[data.lead.priority]} {data.customer?.fullName ?? '—'}
+                  </h2>
+                  <div className="flex items-center gap-1.5 mt-1 text-sm text-muted-foreground">
+                    <Phone className="h-3.5 w-3.5 shrink-0" />
+                    <span className="font-mono">{data.customer?.phone}</span>
+                  </div>
+                  {data.customer?.area && (
+                    <div className="flex items-center gap-1.5 mt-0.5 text-sm text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span>{data.customer.area}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="shrink-0 text-right">
+                  <Badge className={cn(STATUS_COLORS[data.lead.status])}>
+                    {STATUS_LABELS[data.lead.status]}
+                  </Badge>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {PRIORITY_LABEL[data.lead.priority]}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -54,9 +73,10 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
               <Button
                 onClick={() => accept.mutate()}
                 disabled={accept.isPending}
-                className="w-full"
+                className="w-full gap-2"
               >
-                ✅ Tiếp nhận
+                <CheckCircle2 className="h-4 w-4" />
+                Tiep nhan
               </Button>
             )}
 
@@ -73,16 +93,16 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
 
             {data.lead.saleNote && (
               <div>
-                <div className="text-sm font-medium">Ghi chú Sale</div>
-                <p className="rounded-md bg-muted p-2 text-sm whitespace-pre-wrap">
+                <div className="text-sm font-medium mb-1">Ghi chu Sale</div>
+                <p className="rounded-lg bg-muted/50 p-3 text-sm whitespace-pre-wrap">
                   {data.lead.saleNote}
                 </p>
               </div>
             )}
             {data.lead.adminNote && (
               <div>
-                <div className="text-sm font-medium">Ghi chú Admin</div>
-                <p className="rounded-md bg-muted p-2 text-sm whitespace-pre-wrap">
+                <div className="text-sm font-medium mb-1">Ghi chu Admin</div>
+                <p className="rounded-lg bg-muted/50 p-3 text-sm whitespace-pre-wrap">
                   {data.lead.adminNote}
                 </p>
               </div>

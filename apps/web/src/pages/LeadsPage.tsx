@@ -7,6 +7,7 @@ import { ImportLeadsDialog } from '@/components/leads/ImportLeadsDialog';
 import { LeadDetailDrawer } from '@/components/leads/LeadDetailDrawer';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
+import { Download } from 'lucide-react';
 import { exportLeadsToExcel } from '@/lib/export';
 
 export function LeadsPage() {
@@ -15,19 +16,22 @@ export function LeadsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const leads = useLeadsList({ ...filters, page: 1, pageSize: 50, sort: 'newest' });
 
-  const canCreate = !!user; // all roles can create
+  const canCreate = !!user;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Lead</h1>
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-lg md:text-xl font-semibold">Lead</h1>
+        <div className="flex flex-wrap gap-2">
           {leads.data && leads.data.leads.length > 0 && (
             <Button
               variant="outline"
+              size="sm"
               onClick={() => exportLeadsToExcel(leads.data!.leads, `leads-${new Date().toISOString().slice(0, 10)}.xlsx`)}
             >
-              Xuất Excel
+              <Download className="mr-1.5 h-4 w-4" />
+              <span className="hidden sm:inline">Xuat Excel</span>
+              <span className="sm:hidden">Excel</span>
             </Button>
           )}
           {canCreate && <ImportLeadsDialog />}
@@ -35,8 +39,8 @@ export function LeadsPage() {
         </div>
       </div>
       <LeadFilters value={filters} onChange={setFilters} />
-      {leads.isLoading && <p>Đang tải…</p>}
-      {leads.isError && <p className="text-destructive">Lỗi tải danh sách.</p>}
+      {leads.isLoading && <p className="text-muted-foreground">Dang tai...</p>}
+      {leads.isError && <p className="text-destructive">Loi tai danh sach.</p>}
       {leads.data && <LeadList items={leads.data.leads} onOpen={setOpenId} />}
       <LeadDetailDrawer leadId={openId} onClose={() => setOpenId(null)} />
     </div>

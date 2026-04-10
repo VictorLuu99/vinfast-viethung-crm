@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Pencil } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
@@ -22,12 +25,12 @@ interface VehicleModel {
 
 const CATEGORY_LABELS: Record<string, string> = {
   scooter: 'Xe ga',
-  motorbike: 'Xe số / côn',
+  motorbike: 'Xe so / con',
 };
 
 function formatVND(n: number | null) {
   if (n == null) return '—';
-  return n.toLocaleString('vi-VN') + ' đ';
+  return n.toLocaleString('vi-VN') + ' d';
 }
 
 export function VehicleModelsAdminPage() {
@@ -109,50 +112,89 @@ export function VehicleModelsAdminPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Quản lý dòng xe</h1>
-        <Button onClick={openCreate}>Thêm dòng xe</Button>
+        <h1 className="text-lg md:text-xl font-semibold">Quan ly dong xe</h1>
+        <Button onClick={openCreate} size="sm" className="md:size-default">
+          <Plus className="mr-1 h-4 w-4" />
+          <span className="hidden sm:inline">Them dong xe</span>
+          <span className="sm:hidden">Them</span>
+        </Button>
       </div>
 
-      {isLoading && <p>Đang tải…</p>}
+      {isLoading && <p className="text-muted-foreground">Dang tai...</p>}
 
-      <div className="overflow-x-auto rounded-md border">
+      {/* Mobile card view */}
+      <div className="flex flex-col gap-3 md:hidden">
+        {(data?.models ?? []).map((m) => (
+          <Card key={m.id} className={`p-4 ${!m.active ? 'opacity-50' : ''}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{m.name}</div>
+                <div className="text-sm text-muted-foreground">
+                  {m.category ? CATEGORY_LABELS[m.category] ?? m.category : '—'}
+                </div>
+              </div>
+              <Badge variant={m.active ? 'success' : 'secondary'}>
+                {m.active ? 'Dang hien' : 'Da an'}
+              </Badge>
+            </div>
+            <div className="mt-2 text-sm font-medium">{formatVND(m.basePrice)}</div>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => openEdit(m)}>
+                <Pencil className="mr-1 h-3 w-3" />
+                Sua
+              </Button>
+              <Button
+                size="sm"
+                variant={m.active ? 'secondary' : 'default'}
+                onClick={() => toggleMut.mutate(m.id)}
+                disabled={toggleMut.isPending}
+              >
+                {m.active ? 'An' : 'Hien'}
+              </Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop table view */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50">
             <tr>
-              <th className="px-4 py-2 text-left font-medium">Tên</th>
-              <th className="px-4 py-2 text-left font-medium">Danh mục</th>
-              <th className="px-4 py-2 text-right font-medium">Giá cơ bản</th>
-              <th className="px-4 py-2 text-center font-medium">Thứ tự</th>
-              <th className="px-4 py-2 text-center font-medium">Trạng thái</th>
-              <th className="px-4 py-2 text-right font-medium">Thao tác</th>
+              <th className="px-4 py-3 text-left font-medium">Ten</th>
+              <th className="px-4 py-3 text-left font-medium">Danh muc</th>
+              <th className="px-4 py-3 text-right font-medium">Gia co ban</th>
+              <th className="px-4 py-3 text-center font-medium">Thu tu</th>
+              <th className="px-4 py-3 text-center font-medium">Trang thai</th>
+              <th className="px-4 py-3 text-right font-medium">Thao tac</th>
             </tr>
           </thead>
           <tbody>
             {(data?.models ?? []).map((m) => (
-              <tr key={m.id} className={m.active ? '' : 'opacity-50'}>
-                <td className="px-4 py-2 font-medium">{m.name}</td>
-                <td className="px-4 py-2">{m.category ? CATEGORY_LABELS[m.category] ?? m.category : '—'}</td>
-                <td className="px-4 py-2 text-right">{formatVND(m.basePrice)}</td>
-                <td className="px-4 py-2 text-center">{m.sortOrder}</td>
-                <td className="px-4 py-2 text-center">
-                  {m.active ? (
-                    <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700">Đang hiện</span>
-                  ) : (
-                    <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500">Đã ẩn</span>
-                  )}
+              <tr key={m.id} className={`border-t transition-colors hover:bg-muted/30 ${!m.active ? 'opacity-50' : ''}`}>
+                <td className="px-4 py-3 font-medium">{m.name}</td>
+                <td className="px-4 py-3">{m.category ? CATEGORY_LABELS[m.category] ?? m.category : '—'}</td>
+                <td className="px-4 py-3 text-right">{formatVND(m.basePrice)}</td>
+                <td className="px-4 py-3 text-center">{m.sortOrder}</td>
+                <td className="px-4 py-3 text-center">
+                  <Badge variant={m.active ? 'success' : 'secondary'}>
+                    {m.active ? 'Dang hien' : 'Da an'}
+                  </Badge>
                 </td>
-                <td className="px-4 py-2 text-right space-x-2">
-                  <Button size="sm" variant="outline" onClick={() => openEdit(m)}>
-                    Sửa
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={m.active ? 'secondary' : 'default'}
-                    onClick={() => toggleMut.mutate(m.id)}
-                    disabled={toggleMut.isPending}
-                  >
-                    {m.active ? 'Ẩn' : 'Hiện'}
-                  </Button>
+                <td className="px-4 py-3 text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="outline" onClick={() => openEdit(m)}>
+                      Sua
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={m.active ? 'secondary' : 'default'}
+                      onClick={() => toggleMut.mutate(m.id)}
+                      disabled={toggleMut.isPending}
+                    >
+                      {m.active ? 'An' : 'Hien'}
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -163,26 +205,26 @@ export function VehicleModelsAdminPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Sửa dòng xe' : 'Thêm dòng xe'}</DialogTitle>
+            <DialogTitle>{editingId ? 'Sua dong xe' : 'Them dong xe'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label>Tên dòng xe</Label>
+              <Label>Ten dong xe</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div>
-              <Label>Danh mục</Label>
+              <Label>Danh muc</Label>
               <select
-                className="w-full rounded-md border px-3 py-2 text-sm"
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
                 <option value="scooter">Xe ga</option>
-                <option value="motorbike">Xe số / côn</option>
+                <option value="motorbike">Xe so / con</option>
               </select>
             </div>
             <div>
-              <Label>Giá cơ bản (VNĐ)</Label>
+              <Label>Gia co ban (VND)</Label>
               <Input
                 type="number"
                 value={basePrice}
@@ -191,7 +233,7 @@ export function VehicleModelsAdminPage() {
               />
             </div>
             <div>
-              <Label>Thứ tự hiển thị</Label>
+              <Label>Thu tu hien thi</Label>
               <Input
                 type="number"
                 value={sortOrder}
@@ -200,10 +242,10 @@ export function VehicleModelsAdminPage() {
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={closeDialog}>
-                Hủy
+                Huy
               </Button>
               <Button type="submit" disabled={isPending}>
-                {editingId ? 'Lưu' : 'Thêm'}
+                {editingId ? 'Luu' : 'Them'}
               </Button>
             </div>
           </form>

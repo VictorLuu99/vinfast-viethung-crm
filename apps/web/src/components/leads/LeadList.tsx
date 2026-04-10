@@ -12,56 +12,99 @@ function daysSince(ts: number) {
   return Math.floor((Date.now() - ts) / 86400000);
 }
 
+function MobileCard({ lead, customer, onOpen }: LeadListItem & { onOpen: (id: string) => void }) {
+  const d = daysSince(lead.lastStatusAt);
+  return (
+    <div
+      onClick={() => onOpen(lead.id)}
+      className="cursor-pointer rounded-xl border bg-card p-3 transition-colors hover:bg-accent/50 active:bg-accent/70"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-base">{PRIORITY_EMOJI[lead.priority]}</span>
+            <span className="font-medium truncate">{customer.fullName ?? '—'}</span>
+          </div>
+          <div className="mt-0.5 font-mono text-sm text-muted-foreground">{customer.phone}</div>
+        </div>
+        <Badge className={cn('shrink-0', STATUS_COLORS[lead.status])}>
+          {STATUS_LABELS[lead.status] ?? lead.status}
+        </Badge>
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+        <span>{new Date(lead.receivedAt).toLocaleDateString('vi-VN')}</span>
+        <span className={cn(d > 1 ? 'font-semibold text-red-600' : '')}>Ton {d}d</span>
+      </div>
+    </div>
+  );
+}
+
 export function LeadList({ items, onOpen }: Props) {
   if (items.length === 0) {
-    return <div className="p-8 text-center text-muted-foreground">Chưa có lead nào.</div>;
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border bg-card p-12 text-center">
+        <div className="text-3xl mb-2">📋</div>
+        <p className="text-muted-foreground">Chua co lead nao.</p>
+      </div>
+    );
   }
+
   return (
-    <div className="overflow-x-auto rounded-md border bg-background">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-left">
-          <tr>
-            <th className="px-3 py-2">Ưu tiên</th>
-            <th className="px-3 py-2">Tên</th>
-            <th className="px-3 py-2">SDT</th>
-            <th className="px-3 py-2">Trạng thái</th>
-            <th className="px-3 py-2">Ngày nhận</th>
-            <th className="px-3 py-2">Tồn</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map(({ lead, customer }) => {
-            const d = daysSince(lead.lastStatusAt);
-            return (
-              <tr
-                key={lead.id}
-                onClick={() => onOpen(lead.id)}
-                className="cursor-pointer border-t hover:bg-muted/30"
-              >
-                <td className="px-3 py-2">{PRIORITY_EMOJI[lead.priority]}</td>
-                <td className="px-3 py-2">{customer.fullName ?? '—'}</td>
-                <td className="px-3 py-2 font-mono">{customer.phone}</td>
-                <td className="px-3 py-2">
-                  <Badge className={cn(STATUS_COLORS[lead.status])}>
-                    {STATUS_LABELS[lead.status] ?? lead.status}
-                  </Badge>
-                </td>
-                <td className="px-3 py-2 text-muted-foreground">
-                  {new Date(lead.receivedAt).toLocaleDateString('vi-VN')}
-                </td>
-                <td
-                  className={cn(
-                    'px-3 py-2',
-                    d > 1 ? 'font-semibold text-red-600' : 'text-muted-foreground',
-                  )}
+    <>
+      {/* Mobile card view */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {items.map(({ lead, customer }) => (
+          <MobileCard key={lead.id} lead={lead} customer={customer} onOpen={onOpen} />
+        ))}
+      </div>
+
+      {/* Desktop table view */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50 text-left">
+            <tr>
+              <th className="px-4 py-3 font-medium">Uu tien</th>
+              <th className="px-4 py-3 font-medium">Ten</th>
+              <th className="px-4 py-3 font-medium">SDT</th>
+              <th className="px-4 py-3 font-medium">Trang thai</th>
+              <th className="px-4 py-3 font-medium">Ngay nhan</th>
+              <th className="px-4 py-3 font-medium">Ton</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map(({ lead, customer }) => {
+              const d = daysSince(lead.lastStatusAt);
+              return (
+                <tr
+                  key={lead.id}
+                  onClick={() => onOpen(lead.id)}
+                  className="cursor-pointer border-t transition-colors hover:bg-muted/30"
                 >
-                  {d}d
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  <td className="px-4 py-3">{PRIORITY_EMOJI[lead.priority]}</td>
+                  <td className="px-4 py-3 font-medium">{customer.fullName ?? '—'}</td>
+                  <td className="px-4 py-3 font-mono text-muted-foreground">{customer.phone}</td>
+                  <td className="px-4 py-3">
+                    <Badge className={cn(STATUS_COLORS[lead.status])}>
+                      {STATUS_LABELS[lead.status] ?? lead.status}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {new Date(lead.receivedAt).toLocaleDateString('vi-VN')}
+                  </td>
+                  <td
+                    className={cn(
+                      'px-4 py-3',
+                      d > 1 ? 'font-semibold text-red-600' : 'text-muted-foreground',
+                    )}
+                  >
+                    {d}d
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

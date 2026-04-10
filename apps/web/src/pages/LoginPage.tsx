@@ -18,7 +18,6 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Redirect when user state updates (after login or if already logged in)
   useEffect(() => {
     if (user) {
       if (user.mustChangePassword) {
@@ -37,9 +36,9 @@ export function LoginPage() {
       await login(username, password);
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.status === 401 ? 'Sai tên đăng nhập hoặc mật khẩu' : err.message);
+        setError(err.status === 401 ? 'Sai ten dang nhap hoac mat khau' : err.message);
       } else {
-        setError('Lỗi không xác định');
+        setError('Loi khong xac dinh');
       }
     } finally {
       setSubmitting(false);
@@ -47,25 +46,27 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/20 p-4">
-      <Card className="w-full max-w-sm p-6">
-        <div className="mb-4 flex justify-center">
-          <img src={logoSrc} alt="VinFast Việt Hùng" className="h-16 w-auto" />
+    <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+      <Card className="w-full max-w-sm p-6 md:p-8 shadow-lg">
+        <div className="mb-6 flex justify-center">
+          <img src={logoSrc} alt="VinFast Viet Hung" className="h-16 w-auto" />
         </div>
-        <h1 className="mb-6 text-center text-xl font-semibold">Đăng nhập CRM</h1>
+        <h1 className="mb-1 text-center text-xl font-bold">Dang nhap CRM</h1>
+        <p className="mb-6 text-center text-sm text-muted-foreground">VinFast Viet Hung</p>
         <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="username">Tên đăng nhập</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="username">Ten dang nhap</Label>
             <Input
               id="username"
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
+              autoComplete="username"
             />
           </div>
-          <div>
-            <Label htmlFor="password">Mật khẩu</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Mat khau</Label>
             <div className="relative">
               <Input
                 id="password"
@@ -73,20 +74,26 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
               />
               <button
                 type="button"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
                 onClick={() => setShowPassword(!showPassword)}
                 tabIndex={-1}
+                aria-label={showPassword ? 'An mat khau' : 'Hien mat khau'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            {submitting ? 'Dang dang nhap...' : 'Dang nhap'}
           </Button>
         </form>
       </Card>

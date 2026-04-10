@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
+import { MessageCircle, CheckCircle2 } from 'lucide-react';
 
 export function BindTelegramPage() {
   const { user, refresh } = useAuth();
@@ -23,7 +24,7 @@ export function BindTelegramPage() {
       setSuccess(true);
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else setError('Lỗi không xác định');
+      else setError('Loi khong xac dinh');
     } finally {
       setSubmitting(false);
     }
@@ -33,39 +34,56 @@ export function BindTelegramPage() {
 
   return (
     <div className="mx-auto max-w-lg">
-      <h1 className="mb-4 text-2xl font-bold">Kết nối Telegram</h1>
-      <Card className="p-6 space-y-4">
+      <div className="flex items-center gap-2 mb-4">
+        <MessageCircle className="h-5 w-5 text-primary" />
+        <h1 className="text-lg md:text-2xl font-bold">Ket noi Telegram</h1>
+      </div>
+      <Card className="p-4 md:p-6 space-y-4">
         {isConnected && !success && (
-          <div className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-800">
-            ✅ Đã kết nối Telegram (Chat ID: {user?.telegramChatId})
+          <div className="flex items-center gap-2 rounded-xl border border-green-300 bg-green-50 p-3 text-sm text-green-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            Da ket noi Telegram (Chat ID: {user?.telegramChatId})
           </div>
         )}
 
-        <div className="space-y-2 text-sm text-muted-foreground">
-          <p><strong>Bước 1:</strong> Mở Telegram, tìm bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline">@vfvh_crm_bot</a></p>
-          <p><strong>Bước 2:</strong> Gửi lệnh <code>/start</code> cho bot</p>
-          <p><strong>Bước 3:</strong> Bot sẽ trả về Chat ID. Nhập vào ô dưới đây:</p>
+        <div className="space-y-3 text-sm text-muted-foreground">
+          <div className="flex gap-3">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">1</div>
+            <p>Mo Telegram, tim bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">@vfvh_crm_bot</a></p>
+          </div>
+          <div className="flex gap-3">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">2</div>
+            <p>Gui lenh <code className="bg-muted px-1.5 py-0.5 rounded text-xs">/start</code> cho bot</p>
+          </div>
+          <div className="flex gap-3">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">3</div>
+            <p>Bot se tra ve Chat ID. Nhap vao o duoi day:</p>
+          </div>
         </div>
 
-        <div>
+        <div className="space-y-1.5">
           <Label htmlFor="chatId">Telegram Chat ID</Label>
           <Input
             id="chatId"
             value={chatId}
             onChange={(e) => setChatId(e.target.value)}
             placeholder="VD: 123456789"
+            inputMode="numeric"
           />
         </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+        )}
         {success && (
-          <div className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-800">
-            ✅ Kết nối thành công! Bạn sẽ nhận thông báo qua Telegram.
+          <div className="flex items-center gap-2 rounded-xl border border-green-300 bg-green-50 p-3 text-sm text-green-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            Ket noi thanh cong! Ban se nhan thong bao qua Telegram.
           </div>
         )}
 
         <Button onClick={onSubmit} disabled={!chatId || submitting} className="w-full">
-          {submitting ? 'Đang kết nối…' : isConnected ? 'Cập nhật Chat ID' : 'Kết nối Telegram'}
+          {submitting ? 'Dang ket noi...' : isConnected ? 'Cap nhat Chat ID' : 'Ket noi Telegram'}
         </Button>
       </Card>
     </div>

@@ -1,10 +1,11 @@
 import { useAuth } from '@/hooks/useAuth';
 import { Card } from '@/components/ui/card';
+import { BookOpen, HelpCircle } from 'lucide-react';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="p-6">
-      <h2 className="mb-4 text-lg font-bold border-b pb-2">{title}</h2>
+    <Card className="p-4 md:p-6">
+      <h2 className="mb-4 text-base md:text-lg font-bold border-b pb-2">{title}</h2>
       {children}
     </Card>
   );
@@ -16,61 +17,61 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
       <div className="flex-shrink-0 w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
         {n}
       </div>
-      <div className="text-sm leading-relaxed pt-0.5">{children}</div>
+      <div className="text-sm leading-relaxed pt-0.5 min-w-0 flex-1">{children}</div>
     </div>
   );
 }
 
 function GuideOnboarding() {
   return (
-    <Section title="Hướng dẫn tạo tài khoản nhân viên">
+    <Section title="Huong dan tao tai khoan nhan vien">
       <div className="space-y-6">
         <div>
-          <h3 className="font-semibold mb-2">CEO / SuperAdmin tạo tài khoản</h3>
+          <h3 className="font-semibold mb-2 text-sm md:text-base">CEO / SuperAdmin tao tai khoan</h3>
           <Step n={1}>
-            Đăng nhập bằng tài khoản CEO (username: <code className="bg-muted px-1 rounded">ceo</code>)
+            Dang nhap bang tai khoan CEO (username: <code className="bg-muted px-1.5 py-0.5 rounded text-xs">ceo</code>)
           </Step>
           <Step n={2}>
-            Vào <strong>Nhân sự</strong> ở thanh bên trái → bấm <strong>+ Thêm user</strong>
+            Vao <strong>Nhan su</strong> o thanh ben trai, bam <strong>+ Them user</strong>
           </Step>
           <Step n={3}>
-            Điền thông tin:
+            Dien thong tin:
             <ul className="list-disc ml-5 mt-1 space-y-1">
-              <li><strong>Họ tên:</strong> VD: Chị Linh</li>
-              <li><strong>Username:</strong> VD: linh.cs5 (chỉ dùng chữ thường, số, dấu chấm)</li>
-              <li><strong>Mật khẩu:</strong> Đặt mật khẩu ban đầu (tối thiểu 6 ký tự). Nhân viên sẽ phải đổi khi đăng nhập lần đầu.</li>
-              <li><strong>Vai trò:</strong> Chọn Admin / Marketing / Sale</li>
-              <li><strong>Cơ sở:</strong> Chọn CS1–CS6 (bắt buộc với Admin và Sale, bỏ trống với Marketing)</li>
+              <li><strong>Ho ten:</strong> VD: Chi Linh</li>
+              <li><strong>Username:</strong> VD: linh.cs5 (chi dung chu thuong, so, dau cham)</li>
+              <li><strong>Mat khau:</strong> Dat mat khau ban dau (toi thieu 6 ky tu). Nhan vien se phai doi khi dang nhap lan dau.</li>
+              <li><strong>Vai tro:</strong> Chon Admin / Marketing / Sale</li>
+              <li><strong>Co so:</strong> Chon CS1-CS6 (bat buoc voi Admin va Sale, bo trong voi Marketing)</li>
             </ul>
           </Step>
           <Step n={4}>
-            Bấm <strong>Tạo nhân sự</strong>. Gửi username + mật khẩu ban đầu cho nhân viên.
+            Bam <strong>Tao nhan su</strong>. Gui username + mat khau ban dau cho nhan vien.
           </Step>
         </div>
 
         <div>
-          <h3 className="font-semibold mb-2">Admin cơ sở tạo Sale</h3>
+          <h3 className="font-semibold mb-2 text-sm md:text-base">Admin co so tao Sale</h3>
           <Step n={1}>
-            Admin chỉ được tạo tài khoản <strong>Sale thuộc cơ sở của mình</strong>.
+            Admin chi duoc tao tai khoan <strong>Sale thuoc co so cua minh</strong>.
           </Step>
           <Step n={2}>
-            Vào <strong>Nhân sự</strong> → <strong>+ Thêm user</strong> → vai trò chỉ có "sale", cơ sở đã tự chọn sẵn.
+            Vao <strong>Nhan su</strong>, bam <strong>+ Them user</strong>, vai tro chi co "sale", co so da tu chon san.
           </Step>
         </div>
 
         <div>
-          <h3 className="font-semibold mb-2">Nhân viên đăng nhập lần đầu</h3>
+          <h3 className="font-semibold mb-2 text-sm md:text-base">Nhan vien dang nhap lan dau</h3>
           <Step n={1}>
-            Mở app tại <code className="bg-muted px-1 rounded">app.vinfastviethung.com</code>
+            Mo app tai <code className="bg-muted px-1.5 py-0.5 rounded text-xs">app.vinfastviethung.com</code>
           </Step>
           <Step n={2}>
-            Nhập username + mật khẩu ban đầu do CEO/Admin cung cấp
+            Nhap username + mat khau ban dau do CEO/Admin cung cap
           </Step>
           <Step n={3}>
-            Hệ thống sẽ <strong>bắt buộc đổi mật khẩu</strong>. Nhập mật khẩu cũ và chọn mật khẩu mới (tối thiểu 6 ký tự).
+            He thong se <strong>bat buoc doi mat khau</strong>. Nhap mat khau cu va chon mat khau moi (toi thieu 6 ky tu).
           </Step>
           <Step n={4}>
-            Sau khi đổi xong, sẽ tự động vào trang chủ. Tiếp tục kết nối Telegram (xem bên dưới).
+            Sau khi doi xong, se tu dong vao trang chu. Tiep tuc ket noi Telegram (xem ben duoi).
           </Step>
         </div>
       </div>
@@ -80,75 +81,75 @@ function GuideOnboarding() {
 
 function GuideTelegram() {
   return (
-    <Section title="Hướng dẫn kết nối Telegram">
+    <Section title="Huong dan ket noi Telegram">
       <div className="space-y-4">
-        <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-          Kết nối Telegram để nhận thông báo khi: được giao lead mới, lead quá hạn, lead Nóng cần xử lý, báo cáo hàng ngày/tuần/tháng, và khi có xe được chốt thành công.
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          Ket noi Telegram de nhan thong bao khi: duoc giao lead moi, lead qua han, lead Nong can xu ly, bao cao hang ngay/tuan/thang, va khi co xe duoc chot thanh cong.
         </div>
 
-        <h3 className="font-semibold">Cho nhân viên (Sale / Marketing / Admin)</h3>
+        <h3 className="font-semibold text-sm md:text-base">Cho nhan vien (Sale / Marketing / Admin)</h3>
         <Step n={1}>
-          Mở Telegram, tìm bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline">@vfvh_crm_bot</a> (tên bot do CEO cung cấp)
+          Mo Telegram, tim bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">@vfvh_crm_bot</a> (ten bot do CEO cung cap)
         </Step>
         <Step n={2}>
-          Gửi lệnh <code className="bg-muted px-1 rounded">/start</code> cho bot
+          Gui lenh <code className="bg-muted px-1.5 py-0.5 rounded text-xs">/start</code> cho bot
         </Step>
         <Step n={3}>
-          Bot sẽ trả lời kèm <strong>Chat ID</strong> (dãy số, VD: 123456789). Ghi nhớ số này.
+          Bot se tra loi kem <strong>Chat ID</strong> (day so, VD: 123456789). Ghi nho so nay.
         </Step>
         <Step n={4}>
-          Trên CRM, vào <strong>Telegram</strong> ở thanh bên trái
+          Tren CRM, vao <strong>Telegram</strong> o thanh ben trai
         </Step>
         <Step n={5}>
-          Nhập Chat ID vào ô → bấm <strong>Kết nối Telegram</strong>
+          Nhap Chat ID vao o, bam <strong>Ket noi Telegram</strong>
         </Step>
         <Step n={6}>
-          Hiện thông báo xanh "Kết nối thành công!" là xong. Từ giờ sẽ nhận DM qua Telegram.
+          Hien thong bao xanh "Ket noi thanh cong!" la xong. Tu gio se nhan DM qua Telegram.
         </Step>
 
-        <h3 className="font-semibold mt-4">Cho CEO — Setup Telegram Bot và Group (Topics)</h3>
+        <h3 className="font-semibold mt-4 text-sm md:text-base">Cho CEO — Setup Telegram Bot va Group (Topics)</h3>
 
-        <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900 mb-3">
-          <strong>Kiến trúc mới:</strong> Dùng 1 supergroup duy nhất với <strong>Topics</strong> (Forum mode).
-          Mỗi cơ sở CS1–CS6 là 1 topic riêng. Tin chốt xe gửi vào General. Đơn giản hơn tạo 6 group riêng!
+        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+          <strong>Kien truc moi:</strong> Dung 1 supergroup duy nhat voi <strong>Topics</strong> (Forum mode).
+          Moi co so CS1-CS6 la 1 topic rieng. Tin chot xe gui vao General. Don gian hon tao 6 group rieng!
         </div>
 
         <Step n={1}>
-          <strong>Tạo Bot:</strong> Mở Telegram → tìm <code className="bg-muted px-1 rounded">@BotFather</code> → gửi <code>/newbot</code> → đặt tên và username cho bot → nhận <strong>Bot Token</strong>
+          <strong>Tao Bot:</strong> Mo Telegram, tim <code className="bg-muted px-1.5 py-0.5 rounded text-xs">@BotFather</code>, gui <code>/newbot</code>, dat ten va username cho bot, nhan <strong>Bot Token</strong>
         </Step>
         <Step n={2}>
-          <strong>Cấu hình token:</strong> Trên terminal/server, chạy:
+          <strong>Cau hinh token:</strong> Tren terminal/server, chay:
           <code className="block bg-muted p-2 rounded mt-1 text-xs">wrangler secret put TELEGRAM_BOT_TOKEN</code>
-          Paste token nhận được từ BotFather
+          Paste token nhan duoc tu BotFather
         </Step>
         <Step n={3}>
-          <strong>Tạo 1 supergroup:</strong> Tạo 1 group Telegram (VD: "CRM VinFast Việt Hùng") → vào Settings → bật <strong>Topics</strong> (Forum mode). Thêm bot vào group.
+          <strong>Tao 1 supergroup:</strong> Tao 1 group Telegram (VD: "CRM VinFast Viet Hung"), vao Settings, bat <strong>Topics</strong> (Forum mode). Them bot vao group.
           <br />
-          Lấy Group ID: thêm bot <code className="bg-muted px-1 rounded">@RawDataBot</code> vào group → gửi tin nhắn bất kỳ → bot trả về <code>"chat":&#123;"id":-100xxxxx&#125;</code> → đó là Group ID.
+          Lay Group ID: them bot <code className="bg-muted px-1.5 py-0.5 rounded text-xs">@RawDataBot</code> vao group, gui tin nhan bat ky, bot tra ve <code className="text-xs">{'"chat":{"id":-100xxxxx}'}</code>, do la Group ID.
         </Step>
         <Step n={4}>
-          <strong>Tạo Topics:</strong> Trong group vừa tạo, tạo 6 topics: "CS1", "CS2", "CS3", "CS4", "CS5", "CS6".
+          <strong>Tao Topics:</strong> Trong group vua tao, tao 6 topics: "CS1", "CS2", "CS3", "CS4", "CS5", "CS6".
           <br />
-          Lấy Topic ID: gửi 1 tin nhắn trong mỗi topic → forward tin đó cho <code className="bg-muted px-1 rounded">@RawDataBot</code> → xem <code>"message_thread_id"</code> → đó là Topic ID (VD: 2, 3, 4...).
+          Lay Topic ID: gui 1 tin nhan trong moi topic, forward tin do cho <code className="bg-muted px-1.5 py-0.5 rounded text-xs">@RawDataBot</code>, xem <code className="text-xs">message_thread_id</code>, do la Topic ID (VD: 2, 3, 4...).
         </Step>
         <Step n={5}>
-          <strong>Cập nhật trong CRM:</strong> Vào <strong>Cơ sở</strong> → chỉnh sửa từng CS:
+          <strong>Cap nhat trong CRM:</strong> Vao <strong>Co so</strong>, chinh sua tung CS:
           <ul className="list-disc ml-5 mt-1 space-y-1">
-            <li><strong>Telegram Group ID</strong>: nhập Group ID (giống nhau cho tất cả 6 CS)</li>
-            <li><strong>Telegram Topic ID</strong>: nhập Topic ID riêng của CS đó</li>
+            <li><strong>Telegram Group ID</strong>: nhap Group ID (giong nhau cho tat ca 6 CS)</li>
+            <li><strong>Telegram Topic ID</strong>: nhap Topic ID rieng cua CS do</li>
           </ul>
         </Step>
         <Step n={6}>
-          <strong>Cấu hình CEO:</strong> Vào <strong>Cài đặt</strong> → nhập Group ID vào ô <code>CEO Telegram Group ID</code> → Lưu.
+          <strong>Cau hinh CEO:</strong> Vao <strong>Cai dat</strong>, nhap Group ID vao o <code className="text-xs">CEO Telegram Group ID</code>, Luu.
           <br />
-          Báo cáo CEO sẽ gửi vào General topic. Tin chốt xe cũng gửi vào General.
+          Bao cao CEO se gui vao General topic. Tin chot xe cung gui vao General.
         </Step>
         <Step n={7}>
           <strong>Test:</strong>
           <ul className="list-disc ml-5 mt-1 space-y-1">
-            <li>Tạo 1 lead thử → gán cho Sale đã kết nối Telegram → Sale nhận DM = OK</li>
-            <li>Đợi cron chạy (hoặc test thủ công) → báo cáo ngày hiện trong topic CS tương ứng = OK</li>
-            <li>Chốt 1 xe → tin chúc mừng hiện trong General = OK</li>
+            <li>Tao 1 lead thu, gan cho Sale da ket noi Telegram, Sale nhan DM = OK</li>
+            <li>Doi cron chay (hoac test thu cong), bao cao ngay hien trong topic CS tuong ung = OK</li>
+            <li>Chot 1 xe, tin chuc mung hien trong General = OK</li>
           </ul>
         </Step>
       </div>
@@ -161,124 +162,120 @@ function GuideRoles() {
   const role = user?.role;
 
   return (
-    <Section title="Hướng dẫn sử dụng theo vai trò">
+    <Section title="Huong dan su dung theo vai tro">
       <div className="space-y-6">
-        {/* CEO */}
         {(!role || role === 'super_admin') && (
           <div>
-            <h3 className="font-semibold mb-2 text-primary">CEO / SuperAdmin</h3>
+            <h3 className="font-semibold mb-2 text-primary text-sm md:text-base">CEO / SuperAdmin</h3>
             <p className="text-sm text-muted-foreground mb-3">
-              Vai trò: Quản lý toàn bộ hệ thống, xem báo cáo tổng, quản lý nhân sự và cài đặt.
+              Vai tro: Quan ly toan bo he thong, xem bao cao tong, quan ly nhan su va cai dat.
             </p>
             <div className="text-sm space-y-2">
-              <p><strong>Trang chủ:</strong> Dashboard tổng quan — xem 5 KPI chính (tổng lead, đã chốt, tỉ lệ, lead nóng tồn, lead rơi 24h), so sánh 6 cơ sở, phân bổ trạng thái và nguồn lead, điểm nóng cần can thiệp.</p>
-              <p><strong>Lead:</strong> Xem tất cả lead của 6 cơ sở. Có thể tạo lead, gán Sale, đổi trạng thái.</p>
-              <p><strong>Xếp hạng:</strong> Bảng xếp hạng tất cả Sale — thấy ai xuất sắc, ai cần cải thiện.</p>
-              <p><strong>Cần chăm sóc:</strong> Danh sách lead cần hành động (chưa tiếp nhận, quá 24h, nóng 3 ngày...).</p>
-              <p><strong>Nhân sự:</strong> Tạo/quản lý tất cả tài khoản (Admin, Marketing, Sale). Có thể reset mật khẩu, tắt/bật user.</p>
-              <p><strong>Cơ sở:</strong> Chỉnh sửa thông tin 6 cơ sở — đặc biệt là Telegram Group ID.</p>
-              <p><strong>Cài đặt:</strong> Cấu hình hệ thống — CEO Telegram Group ID, thời gian cảnh báo...</p>
-              <p><strong>Telegram:</strong> Nhận báo cáo tổng hàng ngày (8h sáng), tuần (thứ 2), tháng (mùng 1). Nhận thông báo khi có xe chốt.</p>
+              <p><strong>Trang chu:</strong> Dashboard tong quan — xem 5 KPI chinh (tong lead, da chot, ti le, lead nong ton, lead roi 24h), so sanh 6 co so, phan bo trang thai va nguon lead, diem nong can can thiep.</p>
+              <p><strong>Lead:</strong> Xem tat ca lead cua 6 co so. Co the tao lead, gan Sale, doi trang thai.</p>
+              <p><strong>Xep hang:</strong> Bang xep hang tat ca Sale — thay ai xuat sac, ai can cai thien.</p>
+              <p><strong>Can cham soc:</strong> Danh sach lead can hanh dong (chua tiep nhan, qua 24h, nong 3 ngay...).</p>
+              <p><strong>Nhan su:</strong> Tao/quan ly tat ca tai khoan (Admin, Marketing, Sale). Co the reset mat khau, tat/bat user.</p>
+              <p><strong>Co so:</strong> Chinh sua thong tin 6 co so — dac biet la Telegram Group ID.</p>
+              <p><strong>Cai dat:</strong> Cau hinh he thong — CEO Telegram Group ID, thoi gian canh bao...</p>
+              <p><strong>Telegram:</strong> Nhan bao cao tong hang ngay (8h sang), tuan (thu 2), thang (mung 1). Nhan thong bao khi co xe chot.</p>
             </div>
           </div>
         )}
 
-        {/* Admin */}
         {(!role || role === 'admin') && (
           <div>
-            <h3 className="font-semibold mb-2 text-primary">Admin (Trưởng cơ sở)</h3>
+            <h3 className="font-semibold mb-2 text-primary text-sm md:text-base">Admin (Truong co so)</h3>
             <p className="text-sm text-muted-foreground mb-3">
-              Vai trò: Quản lý Sale trong cơ sở của mình, theo dõi hiệu suất, nhắc Sale chăm khách.
+              Vai tro: Quan ly Sale trong co so cua minh, theo doi hieu suat, nhac Sale cham khach.
             </p>
             <div className="text-sm space-y-2">
-              <p><strong>Trang chủ:</strong> Dashboard cơ sở — KPI của riêng CS mình + workload từng Sale.</p>
-              <p><strong>Lead:</strong> Xem TẤT CẢ lead (cả CS khác — chỉ đọc), chỉ sửa được lead thuộc CS mình.</p>
-              <p><strong>Nhân sự:</strong> Tạo tài khoản Sale cho CS mình. Không tạo được Admin hay Marketing.</p>
-              <p><strong>Telegram:</strong> Nhận cảnh báo khi:</p>
+              <p><strong>Trang chu:</strong> Dashboard co so — KPI cua rieng CS minh + workload tung Sale.</p>
+              <p><strong>Lead:</strong> Xem TAT CA lead (ca CS khac — chi doc), chi sua duoc lead thuoc CS minh.</p>
+              <p><strong>Nhan su:</strong> Tao tai khoan Sale cho CS minh. Khong tao duoc Admin hay Marketing.</p>
+              <p><strong>Telegram:</strong> Nhan canh bao khi:</p>
               <ul className="list-disc ml-5 mt-1 space-y-1 text-sm">
-                <li>Lead 🔴 Nóng tồn &gt;3 ngày (escalate từ Sale)</li>
-                <li>Báo cáo ngày/tuần vào group CS</li>
-                <li>Thông báo chốt xe thành công</li>
+                <li>Lead Nong ton &gt;3 ngay (escalate tu Sale)</li>
+                <li>Bao cao ngay/tuan vao group CS</li>
+                <li>Thong bao chot xe thanh cong</li>
               </ul>
             </div>
           </div>
         )}
 
-        {/* Marketing */}
         {(!role || role === 'marketing') && (
           <div>
-            <h3 className="font-semibold mb-2 text-primary">Marketing</h3>
+            <h3 className="font-semibold mb-2 text-primary text-sm md:text-base">Marketing</h3>
             <p className="text-sm text-muted-foreground mb-3">
-              Vai trò: Nhập lead từ các nguồn (FB Ads, Zalo...), phân lead cho Sale, theo dõi xem Sale có chăm khách không.
+              Vai tro: Nhap lead tu cac nguon (FB Ads, Zalo...), phan lead cho Sale, theo doi xem Sale co cham khach khong.
             </p>
             <div className="text-sm space-y-2">
-              <p><strong>Trang chủ:</strong> Nút "Thêm lead" nổi bật + KPI + danh sách điểm nóng + workload Sale.</p>
-              <p><strong>Quy trình nhập lead:</strong></p>
-              <Step n={1}>Bấm <strong>+ Thêm lead</strong></Step>
-              <Step n={2}>Nhập <strong>SDT</strong> — hệ thống tự kiểm tra trùng. Nếu KH đã có sẽ hiện cảnh báo vàng.</Step>
-              <Step n={3}>Điền họ tên, khu vực, nguồn lead, ưu tiên (Nóng/Ấm/Lạnh)</Step>
-              <Step n={4}>Chọn <strong>Sale phụ trách</strong> từ dropdown — hiển thị số lead mỗi Sale đang chăm để cân đối.</Step>
-              <Step n={5}>Bấm <strong>Tạo lead</strong>. Sale sẽ nhận DM Telegram ngay lập tức (nếu đã kết nối).</Step>
+              <p><strong>Trang chu:</strong> Nut "Them lead" noi bat + KPI + danh sach diem nong + workload Sale.</p>
+              <p><strong>Quy trinh nhap lead:</strong></p>
+              <Step n={1}>Bam <strong>+ Them lead</strong></Step>
+              <Step n={2}>Nhap <strong>SDT</strong> — he thong tu kiem tra trung. Neu KH da co se hien canh bao vang.</Step>
+              <Step n={3}>Dien ho ten, khu vuc, nguon lead, uu tien (Nong/Am/Lanh)</Step>
+              <Step n={4}>Chon <strong>Sale phu trach</strong> tu dropdown — hien thi so lead moi Sale dang cham de can doi.</Step>
+              <Step n={5}>Bam <strong>Tao lead</strong>. Sale se nhan DM Telegram ngay lap tuc (neu da ket noi).</Step>
 
-              <p className="mt-3"><strong>Quyền:</strong></p>
+              <p className="mt-3"><strong>Quyen:</strong></p>
               <ul className="list-disc ml-5 space-y-1">
-                <li>✅ Tạo lead, sửa thông tin lead (tên, SDT, khu vực, nguồn, ưu tiên, ghi chú admin)</li>
-                <li>✅ Gán/chuyển Sale</li>
-                <li>❌ KHÔNG được đổi trạng thái (đó là việc của Sale)</li>
-                <li>❌ KHÔNG được chốt xe</li>
+                <li>Tao lead, sua thong tin lead (ten, SDT, khu vuc, nguon, uu tien, ghi chu admin)</li>
+                <li>Gan/chuyen Sale</li>
+                <li>KHONG duoc doi trang thai (do la viec cua Sale)</li>
+                <li>KHONG duoc chot xe</li>
               </ul>
 
-              <p className="mt-3"><strong>Kiểm tra Sale:</strong> Vào <strong>Cần chăm sóc</strong> → xem tab "Chưa tiếp nhận" và "Quá 24h". Nếu Sale không phản hồi, có thể chuyển lead cho Sale khác.</p>
+              <p className="mt-3"><strong>Kiem tra Sale:</strong> Vao <strong>Can cham soc</strong>, xem tab "Chua tiep nhan" va "Qua 24h". Neu Sale khong phan hoi, co the chuyen lead cho Sale khac.</p>
             </div>
           </div>
         )}
 
-        {/* Sale */}
         {(!role || role === 'sale') && (
           <div>
-            <h3 className="font-semibold mb-2 text-primary">Sale</h3>
+            <h3 className="font-semibold mb-2 text-primary text-sm md:text-base">Sale</h3>
             <p className="text-sm text-muted-foreground mb-3">
-              Vai trò: Chăm sóc khách hàng được giao, cập nhật trạng thái, chốt xe.
+              Vai tro: Cham soc khach hang duoc giao, cap nhat trang thai, chot xe.
             </p>
             <div className="text-sm space-y-2">
-              <p><strong>Trang chủ:</strong> Hiển thị ngay những việc CẦN LÀM:</p>
+              <p><strong>Trang chu:</strong> Hien thi ngay nhung viec CAN LAM:</p>
               <ul className="list-disc ml-5 space-y-1">
-                <li>⚠️ Lead chưa tiếp nhận → bấm vào để Tiếp nhận</li>
-                <li>⏰ Lead quá 24h chưa update → cập nhật trạng thái</li>
-                <li>🔴 Lead Nóng chưa chốt → ưu tiên gọi</li>
+                <li>Lead chua tiep nhan, bam vao de Tiep nhan</li>
+                <li>Lead qua 24h chua update, cap nhat trang thai</li>
+                <li>Lead Nong chua chot, uu tien goi</li>
               </ul>
 
-              <p className="mt-3"><strong>Quy trình chăm khách:</strong></p>
-              <Step n={1}>Nhận DM Telegram "Lead mới được giao" → bấm link mở app</Step>
-              <Step n={2}>Xem thông tin KH → bấm <strong>✅ Tiếp nhận</strong> (trạng thái chuyển từ "Chưa tiếp nhận" → "Nhận thông tin")</Step>
-              <Step n={3}>Gọi điện cho khách</Step>
+              <p className="mt-3"><strong>Quy trinh cham khach:</strong></p>
+              <Step n={1}>Nhan DM Telegram "Lead moi duoc giao", bam link mo app</Step>
+              <Step n={2}>Xem thong tin KH, bam <strong>Tiep nhan</strong> (trang thai chuyen tu "Chua tiep nhan" sang "Nhan thong tin")</Step>
+              <Step n={3}>Goi dien cho khach</Step>
               <Step n={4}>
-                Quay lại app → bấm <strong>Đổi trạng thái</strong> → chọn kết quả:
+                Quay lai app, bam <strong>Doi trang thai</strong>, chon ket qua:
                 <ul className="list-disc ml-5 mt-1 space-y-1">
-                  <li><strong>Không gọi được</strong> — KH không bắt máy</li>
-                  <li><strong>Cân nhắc thêm</strong> — KH quan tâm nhưng chưa quyết</li>
-                  <li><strong>Đến cửa hàng</strong> — KH hẹn đến xem xe</li>
-                  <li><strong>Đang chốt</strong> — Đang thương lượng giá</li>
-                  <li><strong>Trả góp / Cọc xe / Đợi hàng</strong> — Đang tiến triển</li>
-                  <li><strong>Không mua</strong> — KH từ chối</li>
+                  <li><strong>Khong goi duoc</strong> — KH khong bat may</li>
+                  <li><strong>Can nhac them</strong> — KH quan tam nhung chua quyet</li>
+                  <li><strong>Den cua hang</strong> — KH hen den xem xe</li>
+                  <li><strong>Dang chot</strong> — Dang thuong luong gia</li>
+                  <li><strong>Tra gop / Coc xe / Doi hang</strong> — Dang tien trien</li>
+                  <li><strong>Khong mua</strong> — KH tu choi</li>
                 </ul>
               </Step>
-              <Step n={5}>Có thể thêm <strong>Ghi chú</strong> để ghi nhớ nội dung trao đổi</Step>
+              <Step n={5}>Co the them <strong>Ghi chu</strong> de ghi nho noi dung trao doi</Step>
               <Step n={6}>
-                Khi KH quyết định mua → bấm <strong>✅ Chốt xe</strong>:
+                Khi KH quyet dinh mua, bam <strong>Chot xe</strong>:
                 <ul className="list-disc ml-5 mt-1 space-y-1">
-                  <li>Chọn dòng xe, màu, giá bán, hình thức (tiền mặt/trả góp)</li>
-                  <li>Nhập số hóa đơn (nếu có)</li>
-                  <li>Bấm "Xác nhận chốt" → thông báo ăn mừng gửi vào group CS + CEO!</li>
+                  <li>Chon dong xe, mau, gia ban, hinh thuc (tien mat/tra gop)</li>
+                  <li>Nhap so hoa don (neu co)</li>
+                  <li>Bam "Xac nhan chot", thong bao an mung gui vao group CS + CEO!</li>
                 </ul>
               </Step>
 
-              <p className="mt-3"><strong>Lưu ý quan trọng:</strong></p>
+              <p className="mt-3"><strong>Luu y quan trong:</strong></p>
               <ul className="list-disc ml-5 space-y-1">
-                <li>Chỉ thấy lead <strong>của mình</strong> — không thấy lead của Sale khác</li>
-                <li>Phải <strong>Tiếp nhận</strong> trước khi đổi trạng thái</li>
-                <li>Nếu quá 24h không cập nhật → hệ thống sẽ nhắc qua Telegram + báo cho Admin</li>
-                <li>Lead 🔴 Nóng quá 3 ngày không xử lý → escalate lên Admin</li>
+                <li>Chi thay lead <strong>cua minh</strong> — khong thay lead cua Sale khac</li>
+                <li>Phai <strong>Tiep nhan</strong> truoc khi doi trang thai</li>
+                <li>Neu qua 24h khong cap nhat, he thong se nhac qua Telegram + bao cho Admin</li>
+                <li>Lead Nong qua 3 ngay khong xu ly, escalate len Admin</li>
               </ul>
             </div>
           </div>
@@ -292,18 +289,22 @@ export function GuidePage() {
   const { user } = useAuth();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">Hướng dẫn sử dụng CRM</h1>
-      <p className="text-muted-foreground">
-        Xin chào <strong>{user?.fullName}</strong>! Dưới đây là hướng dẫn chi tiết để sử dụng hệ thống CRM VinFast Việt Hùng.
+    <div className="mx-auto max-w-3xl space-y-4 md:space-y-6">
+      <div className="flex items-center gap-2">
+        <BookOpen className="h-5 w-5 text-primary" />
+        <h1 className="text-lg md:text-2xl font-bold">Huong dan su dung CRM</h1>
+      </div>
+      <p className="text-sm md:text-base text-muted-foreground">
+        Xin chao <strong>{user?.fullName}</strong>! Duoi day la huong dan chi tiet de su dung he thong CRM VinFast Viet Hung.
       </p>
 
       <GuideRoles />
       <GuideOnboarding />
       <GuideTelegram />
 
-      <Card className="p-4 text-sm text-muted-foreground">
-        <strong>Cần hỗ trợ?</strong> Liên hệ CEO hoặc Admin cơ sở của bạn để được hướng dẫn thêm.
+      <Card className="p-4 text-sm text-muted-foreground flex items-center gap-2">
+        <HelpCircle className="h-4 w-4 shrink-0" />
+        <span><strong>Can ho tro?</strong> Lien he CEO hoac Admin co so cua ban de duoc huong dan them.</span>
       </Card>
     </div>
   );

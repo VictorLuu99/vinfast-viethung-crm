@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
+import { Settings, CheckCircle2 } from 'lucide-react';
 
 const KNOWN_KEYS = [
   { key: 'ceo_group_chat_id', label: 'CEO Telegram Group ID', placeholder: '-100...' },
@@ -37,11 +38,14 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4 max-w-lg">
-      <h1 className="text-xl font-semibold">Cài đặt hệ thống</h1>
-      {isLoading && <p>Đang tải…</p>}
-      <Card className="p-6 space-y-4">
+      <div className="flex items-center gap-2">
+        <Settings className="h-5 w-5 text-primary" />
+        <h1 className="text-lg md:text-xl font-semibold">Cai dat he thong</h1>
+      </div>
+      {isLoading && <p className="text-muted-foreground">Dang tai...</p>}
+      <Card className="p-4 md:p-6 space-y-4">
         {KNOWN_KEYS.map(({ key, label, placeholder }) => (
-          <div key={key}>
+          <div key={key} className="space-y-1.5">
             <Label>{label}</Label>
             <Input
               value={values[key] ?? ''}
@@ -50,13 +54,18 @@ export function SettingsPage() {
             />
           </div>
         ))}
-        {saved && <p className="text-sm text-green-600">Đã lưu!</p>}
+        {saved && (
+          <div className="flex items-center gap-2 text-sm text-green-600">
+            <CheckCircle2 className="h-4 w-4" />
+            Da luu!
+          </div>
+        )}
         <Button
           onClick={() => saveMut.mutate(values)}
           disabled={saveMut.isPending}
           className="w-full"
         >
-          {saveMut.isPending ? 'Đang lưu…' : 'Lưu cài đặt'}
+          {saveMut.isPending ? 'Dang luu...' : 'Luu cai dat'}
         </Button>
       </Card>
     </div>

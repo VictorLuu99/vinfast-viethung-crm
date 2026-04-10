@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
+import { Pencil, Save, X, Info } from 'lucide-react';
 
 interface BranchRow {
   id: string;
@@ -67,25 +68,26 @@ export function BranchesAdminPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Quản lý cơ sở</h1>
-      <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-        <strong>Telegram Topics:</strong> Tất cả cơ sở dùng chung 1 supergroup (bật Topics).
-        Mỗi cơ sở là 1 topic trong group đó. Tin chốt xe sẽ gửi vào General.
-        <br />
-        Nhập <strong>Group ID</strong> (giống nhau cho tất cả CS) + <strong>Topic ID</strong> riêng của từng CS.
+      <h1 className="text-lg md:text-xl font-semibold">Quan ly co so</h1>
+      <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+        <Info className="h-4 w-4 shrink-0 mt-0.5" />
+        <div>
+          <strong>Telegram Topics:</strong> Tat ca co so dung chung 1 supergroup (bat Topics).
+          Moi co so la 1 topic trong group do. Tin chot xe se gui vao General.
+        </div>
       </div>
-      {isLoading && <p>Đang tải…</p>}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {isLoading && <p className="text-muted-foreground">Dang tai...</p>}
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {(data?.branches ?? []).map((b) => (
-          <Card key={b.id} className="p-4 space-y-2">
+          <Card key={b.id} className="p-4 space-y-3">
             {editing === b.id ? (
               <>
                 <div>
-                  <Label>Tên</Label>
+                  <Label>Ten</Label>
                   <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
                 </div>
                 <div>
-                  <Label>Địa chỉ</Label>
+                  <Label>Dia chi</Label>
                   <Input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
                 </div>
                 <div>
@@ -104,29 +106,36 @@ export function BranchesAdminPage() {
                     placeholder="VD: 2, 3, 4..."
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Lấy bằng cách gửi tin vào topic → forward cho @RawDataBot → xem
+                    Lay bang cach gui tin vao topic, forward cho @RawDataBot, xem
                     message_thread_id
                   </p>
                 </div>
                 <div className="flex gap-2">
                   <Button size="sm" onClick={saveEdit} disabled={updateMut.isPending}>
-                    Lưu
+                    <Save className="mr-1 h-3 w-3" />
+                    Luu
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setEditing(null)}>
-                    Hủy
+                    <X className="mr-1 h-3 w-3" />
+                    Huy
                   </Button>
                 </div>
               </>
             ) : (
               <>
-                <div className="font-semibold">{b.code} — {b.name}</div>
-                <div className="text-sm text-muted-foreground">{b.address ?? 'Chưa có địa chỉ'}</div>
+                <div>
+                  <div className="font-semibold">{b.code} — {b.name}</div>
+                  <div className="text-sm text-muted-foreground mt-0.5">
+                    {b.address ?? 'Chua co dia chi'}
+                  </div>
+                </div>
                 <div className="text-xs text-muted-foreground space-y-0.5">
-                  <div>TG Group: {b.telegramGroupId ?? '—'}</div>
-                  <div>TG Topic: {b.telegramTopicId ?? '— (General)'}</div>
+                  <div>TG Group: <span className="font-mono">{b.telegramGroupId ?? '—'}</span></div>
+                  <div>TG Topic: <span className="font-mono">{b.telegramTopicId ?? '— (General)'}</span></div>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => startEdit(b)}>
-                  Chỉnh sửa
+                  <Pencil className="mr-1 h-3 w-3" />
+                  Chinh sua
                 </Button>
               </>
             )}

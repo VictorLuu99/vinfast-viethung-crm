@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DialogContextValue {
@@ -35,35 +36,33 @@ function DialogTrigger({ children, asChild: _asChild }: { children: React.ReactN
   );
 }
 
-function DialogOverlay({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn('fixed inset-0 z-50 bg-black/50', className)}
-      {...props}
-    />
-  );
-}
-
 function DialogContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   const { open, setOpen } = React.useContext(DialogContext);
   if (!open) return null;
 
   return (
     <>
-      <DialogOverlay onClick={() => setOpen(false)} />
+      <div
+        className="fixed inset-0 z-50 bg-black/50 animate-fade-in"
+        onClick={() => setOpen(false)}
+      />
       <div
         className={cn(
-          'fixed left-[50%] top-[50%] z-50 w-full max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-lg border bg-background p-6 shadow-lg',
+          'fixed z-50 w-[calc(100%-2rem)] max-w-lg rounded-xl border bg-background p-4 md:p-6 shadow-xl',
+          'left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%]',
+          'max-h-[90dvh] overflow-y-auto',
+          'animate-scale-in',
           className,
         )}
         {...props}
       >
         {children}
         <button
-          className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100"
+          className="absolute right-3 top-3 rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           onClick={() => setOpen(false)}
+          aria-label="Dong"
         >
-          ✕
+          <X className="h-4 w-4" />
         </button>
       </div>
     </>
@@ -71,13 +70,13 @@ function DialogContent({ className, children, ...props }: React.HTMLAttributes<H
 }
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col space-y-1.5 text-left', className)} {...props} />;
+  return <div className={cn('flex flex-col space-y-1.5 text-left mb-4', className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
+      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
       {...props}
     />
   );

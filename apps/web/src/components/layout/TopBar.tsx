@@ -1,10 +1,14 @@
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { LogOut } from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import logoSrc from '@/assets/logo.png';
 
-export function TopBar() {
+interface Props {
+  onMenuToggle: () => void;
+}
+
+export function TopBar({ onMenuToggle }: Props) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -14,17 +18,32 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex h-14 items-center justify-between border-b bg-background px-6">
-      <div className="flex items-center gap-2 font-semibold">
-        <img src={logoSrc} alt="VinFast Việt Hùng" className="h-8 w-auto" />
-        <span>CRM VinFast Việt Hùng</span>
-      </div>
-      <div className="flex items-center gap-4 text-sm">
-        <span className="text-muted-foreground">
-          {user?.displayName} ({user?.role})
+    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-3 md:px-6">
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="md:hidden h-9 w-9"
+          onClick={onMenuToggle}
+          aria-label="Menu"
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <img src={logoSrc} alt="VinFast Viet Hung" className="h-8 w-auto" />
+        <span className="hidden sm:inline font-semibold text-sm md:text-base">
+          CRM VinFast Viet Hung
         </span>
-        <Button variant="ghost" size="sm" onClick={() => void handleLogout()}>
-          <LogOut className="mr-2 h-4 w-4" /> Đăng xuất
+      </div>
+      <div className="flex items-center gap-2 md:gap-4 text-sm">
+        <span className="hidden sm:inline text-muted-foreground truncate max-w-[180px]">
+          {user?.displayName}
+        </span>
+        <span className="sm:hidden text-muted-foreground text-xs truncate max-w-[100px]">
+          {user?.displayName}
+        </span>
+        <Button variant="ghost" size="sm" onClick={() => void handleLogout()} className="h-9 px-2 md:px-3">
+          <LogOut className="h-4 w-4 md:mr-2" />
+          <span className="hidden md:inline">Dang xuat</span>
         </Button>
       </div>
     </header>

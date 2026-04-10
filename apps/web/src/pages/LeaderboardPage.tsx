@@ -1,9 +1,22 @@
 import { useLeaderboard } from '@/hooks/useReports';
 import { Card } from '@/components/ui/card';
+import { Trophy, Medal } from 'lucide-react';
+
+const RANK_COLORS = [
+  'from-yellow-400 to-amber-500',
+  'from-gray-300 to-gray-400',
+  'from-amber-600 to-amber-700',
+];
+
+const RANK_BG = [
+  'bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200',
+  'bg-gradient-to-br from-gray-50 to-slate-50 border-gray-200',
+  'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200',
+];
 
 export function LeaderboardPage() {
   const { data, isLoading } = useLeaderboard();
-  if (isLoading) return <p>Đang tải…</p>;
+  if (isLoading) return <p className="text-muted-foreground">Dang tai...</p>;
   const sales = data?.sales ?? [];
 
   const top3 = sales.slice(0, 3);
@@ -11,14 +24,20 @@ export function LeaderboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">🏆 Bảng xếp hạng</h1>
+      <div className="flex items-center gap-2">
+        <Trophy className="h-5 w-5 text-yellow-500" />
+        <h1 className="text-lg md:text-2xl font-bold">Bang xep hang</h1>
+      </div>
 
       {top3.length > 0 && (
-        <div className="grid grid-cols-3 gap-4 text-center">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {top3.map((s: any, i: number) => (
-            <Card key={s.saleId} className="p-4">
-              <div className="text-3xl">{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</div>
-              <div className="mt-2 font-semibold">{s.displayName}</div>
+            <Card key={s.saleId} className={`p-4 text-center ${RANK_BG[i]}`}>
+              <div className={`mx-auto h-10 w-10 rounded-full bg-gradient-to-br ${RANK_COLORS[i]} flex items-center justify-center`}>
+                <Medal className="h-5 w-5 text-white" />
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground">#{i + 1}</div>
+              <div className="font-semibold truncate">{s.displayName}</div>
               <div className="text-lg font-bold text-green-600">{s.purchased} xe</div>
               <div className="text-sm text-muted-foreground">{s.closeRate}%</div>
             </Card>
@@ -26,35 +45,60 @@ export function LeaderboardPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-md border bg-background">
+      {/* Mobile card list for rest */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {rest.map((s: any, i: number) => (
+          <Card key={s.saleId} className="flex items-center gap-3 p-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold">
+              {i + 4}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-medium truncate">{s.displayName}</div>
+              <div className="text-xs text-muted-foreground">
+                {s.total} KH · {s.closeRate}%
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="font-semibold text-green-600">{s.purchased}</div>
+              <div className="text-xs text-muted-foreground">{s.rank}</div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left">
             <tr>
-              <th className="px-3 py-2">#</th>
-              <th className="px-3 py-2">Sale</th>
-              <th className="px-3 py-2">Tổng KH</th>
-              <th className="px-3 py-2">Đã chốt</th>
-              <th className="px-3 py-2">Tỉ lệ</th>
-              <th className="px-3 py-2">Xếp hạng</th>
+              <th className="px-4 py-3 font-medium">#</th>
+              <th className="px-4 py-3 font-medium">Sale</th>
+              <th className="px-4 py-3 font-medium">Tong KH</th>
+              <th className="px-4 py-3 font-medium">Da chot</th>
+              <th className="px-4 py-3 font-medium">Ti le</th>
+              <th className="px-4 py-3 font-medium">Xep hang</th>
             </tr>
           </thead>
           <tbody>
             {sales.map((s: any, i: number) => (
-              <tr key={s.saleId} className="border-t">
-                <td className="px-3 py-2">{i + 1}</td>
-                <td className="px-3 py-2 font-medium">{s.displayName}</td>
-                <td className="px-3 py-2">{s.total}</td>
-                <td className="px-3 py-2 text-green-600 font-semibold">{s.purchased}</td>
-                <td className="px-3 py-2">{s.closeRate}%</td>
-                <td className="px-3 py-2">{s.rank}</td>
+              <tr key={s.saleId} className="border-t transition-colors hover:bg-muted/30">
+                <td className="px-4 py-3 font-bold">{i + 1}</td>
+                <td className="px-4 py-3 font-medium">{s.displayName}</td>
+                <td className="px-4 py-3">{s.total}</td>
+                <td className="px-4 py-3 text-green-600 font-semibold">{s.purchased}</td>
+                <td className="px-4 py-3">{s.closeRate}%</td>
+                <td className="px-4 py-3">{s.rank}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {rest.length === 0 && sales.length === 0 && (
-        <p className="text-center text-muted-foreground">Chưa có dữ liệu xếp hạng.</p>
+      {sales.length === 0 && (
+        <div className="flex flex-col items-center justify-center rounded-xl border bg-card p-12 text-center">
+          <Trophy className="h-8 w-8 text-muted-foreground/50 mb-2" />
+          <p className="text-muted-foreground">Chua co du lieu xep hang.</p>
+        </div>
       )}
     </div>
   );
