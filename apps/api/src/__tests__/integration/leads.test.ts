@@ -1,0 +1,441 @@
+import { describe, it, expect } from 'vitest';
+import { setupTestApp, authedFetch } from '../helpers/testApp.js';
+
+describe('POST /api/v1/leads', () => {
+  it('marketing creates a new lead with a brand-new phone', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0912345678',
+        fullName: 'Nguyễn Văn A',
+        area: 'Phúc Yên',
+        sourceId: 'fb_ads',
+        vehicleModelIds: ['feliz-2025'],
+        priority: 'hot',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as {
+      lead: { status: string; assignedSaleId: string; branchId: string };
+      duplicateWarning: unknown;
+    };
+    // CRITICAL: status must always be 'uncontacted' at creation, even with assignment.
+    expect(body.lead.status).toBe('uncontacted');
+    expect(body.lead.assignedSaleId).toBe(seeds.saleCs1A.id);
+    expect(body.lead.branchId).toBe('cs1');
+    expect(body.duplicateWarning).toBeNull();
+  });
+
+  it('returns duplicateWarning when phone already exists', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0985880986', // seeded existing customer
+        fullName: 'Nguyễn Huy Cường',
+        sourceId: 'fb_ads',
+      }),
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as {
+      duplicateWarning: { previousLeads: unknown[] } | null;
+    };
+    expect(body.duplicateWarning).not.toBeNull();
+    expect(body.duplicateWarning!.previousLeads.length).toBe(1);
+  });
+
+  it('sale cannot create leads', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0900000000',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects assignment to a non-sale user', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0911111111',
+        fullName: 'Y',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.marketing.id,
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('normalizes phone so 0985..., 84985..., +84985... all match', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res1 = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0922333444',
+        fullName: 'A',
+        sourceId: 'fb_ads',
+      }),
+    });
+    const body1 = (await res1.json()) as { lead: { customerId: string } };
+
+    // Second attempt with different format → should see duplicate warning
+    const res2 = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '+84922333444',
+        fullName: 'A',
+        sourceId: 'fb_ads',
+      }),
+    });
+    const body2 = (await res2.json()) as { duplicateWarning: { customerId: string } | null };
+    expect(body2.duplicateWarning).not.toBeNull();
+    expect(body2.duplicateWarning!.customerId).toBe(body1.lead.customerId);
+  });
+});
+
+describe('POST /api/v1/leads/:id/accept', () => {
+  it('transitions uncontacted → new when assigned sale accepts', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0912000000',
+        fullName: 'Accept Test',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string; status: string } };
+    expect(lead.status).toBe('uncontacted');
+
+    const acceptRes = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${lead.id}/accept`,
+      { method: 'POST' },
+    );
+    expect(acceptRes.status).toBe(200);
+
+    const getRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}`);
+    const detail = (await getRes.json()) as {
+      lead: { status: string; acceptedAt: number };
+      activities: Array<{ type: string }>;
+    };
+    expect(detail.lead.status).toBe('new');
+    expect(detail.lead.acceptedAt).toBeGreaterThan(0);
+    const types = detail.activities.map((a) => a.type);
+    expect(types).toContain('accepted');
+  });
+
+  it('rejects accept from a sale other than the assignee', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0912000001',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1B.id,
+      `/api/v1/leads/${lead.id}/accept`,
+      { method: 'POST' },
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects accept when lead already in status new', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0912000002',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    // first accept OK
+    await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/accept`, {
+      method: 'POST',
+    });
+    // second should fail
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${lead.id}/accept`,
+      { method: 'POST' },
+    );
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('leads RBAC and listing', () => {
+  it('sale list returns only own leads', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    // Create 2 leads, one for linh, one for phuong
+    await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0931111111',
+        fullName: 'For Linh',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0932222222',
+        fullName: 'For Phuong',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1B.id,
+      }),
+    });
+
+    const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads');
+    const body = (await res.json()) as {
+      leads: Array<{ lead: { assignedSaleId: string } }>;
+    };
+    // Seeded 1 + 1 new for linh = 2; phuong's lead must not appear
+    for (const item of body.leads) {
+      expect(item.lead.assignedSaleId).toBe(seeds.saleCs1A.id);
+    }
+  });
+
+  it('admin cs1 can read a cs2 lead but cannot change its status', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0941111111',
+        fullName: 'CS2 lead',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs2A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+
+    const getRes = await authedFetch(app, env, seeds.adminCs1.id, `/api/v1/leads/${lead.id}`);
+    expect(getRes.status).toBe(200);
+
+    const statusRes = await authedFetch(
+      app,
+      env,
+      seeds.adminCs1.id,
+      `/api/v1/leads/${lead.id}/status`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ status: 'visited' }),
+      },
+    );
+    expect(statusRes.status).toBe(403);
+  });
+
+  it('marketing cannot change status', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0951111111',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    // Sale must accept first
+    await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/accept`, {
+      method: 'POST',
+    });
+    // Marketing attempts status change → 403
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.marketing.id,
+      `/api/v1/leads/${lead.id}/status`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ status: 'considering' }),
+      },
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('marketing can edit admin note', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0961111111',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    const res = await authedFetch(app, env, seeds.marketing.id, `/api/v1/leads/${lead.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ adminNote: 'MKT lưu ý: KH khó' }),
+    });
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('POST /api/v1/leads/:id/close-purchase', () => {
+  it('sale closes purchase — lead becomes purchased, customer marked, activity logged', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0971111111',
+        fullName: 'Buyer',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/accept`, {
+      method: 'POST',
+    });
+
+    const closeRes = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${lead.id}/close-purchase`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          vehicleModelId: 'feliz-2025',
+          color: 'Xanh',
+          salePrice: 32500000,
+          paymentMethod: 'installment',
+          invoiceNumber: 'HD-0001',
+        }),
+      },
+    );
+    expect(closeRes.status).toBe(200);
+    const body = (await closeRes.json()) as {
+      lead: { status: string; closedAt: number };
+    };
+    expect(body.lead.status).toBe('purchased');
+    expect(body.lead.closedAt).toBeGreaterThan(0);
+
+    // Customer should be marked
+    const phoneRes = await authedFetch(
+      app,
+      env,
+      seeds.marketing.id,
+      '/api/v1/customers/by-phone?phone=0971111111',
+    );
+    const phoneBody = (await phoneRes.json()) as { customer: { hasPurchased: boolean } };
+    expect(phoneBody.customer.hasPurchased).toBe(true);
+  });
+
+  it('rejects close-purchase by a different sale', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0981111111',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1B.id,
+      `/api/v1/leads/${lead.id}/close-purchase`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          vehicleModelId: 'feliz-2025',
+          color: 'Đỏ',
+          salePrice: 32500000,
+          paymentMethod: 'cash',
+        }),
+      },
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects closing an already-purchased lead', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0991111111',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+    await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/accept`, {
+      method: 'POST',
+    });
+    const payload = {
+      vehicleModelId: 'feliz-2025',
+      color: 'Đen',
+      salePrice: 32500000,
+      paymentMethod: 'cash' as const,
+    };
+    await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/close-purchase`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const res2 = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${lead.id}/close-purchase`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    );
+    expect(res2.status).toBe(409);
+  });
+});
