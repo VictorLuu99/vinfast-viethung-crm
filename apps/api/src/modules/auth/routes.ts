@@ -1,5 +1,8 @@
 import { Hono } from 'hono';
 import { setCookie, deleteCookie } from 'hono/cookie';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { users } from '@crm/db';
 import { loginInputSchema, changePasswordInputSchema } from '@crm/shared/schemas';
 import type { CloudflareBindings, RequestContext } from '../../env.js';
 import { createDb } from '../../lib/db.js';
@@ -59,5 +62,14 @@ authRoutes.post('/change-password', requireAuth, async (c) => {
   const input = changePasswordInputSchema.parse(await c.req.json());
   const repo = createAuthRepo(createDb(c.env.DB));
   await changePasswordService({ repo, jwtSecret: c.env.JWT_SECRET }, u.id, input);
+  return c.json({ ok: true });
+});
+
+authRoutes.post('/bind-telegram', requireAuth, async (c) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const u = getUser(c as any);
+  const { chatId } = z.object({ chatId: z.string().min(1) }).parse(await c.req.json());
+  const db = createDb(c.env.DB);
+  await db.update(users).set({ telegramChatId: chatId, updatedAt: Date.now() }).where(eq(users.id, u.id));
   return c.json({ ok: true });
 });

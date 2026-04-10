@@ -8,6 +8,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { LeadsPage } from '@/pages/LeadsPage';
 import { PlaceholderHomePage } from '@/pages/PlaceholderHomePage';
+import { BindTelegramPage } from '@/pages/BindTelegramPage';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppShell } from '@/components/layout/AppShell';
 
@@ -53,10 +54,16 @@ const leadsRoute = createRoute({
   component: LeadsPage,
 });
 
+const bindTelegramRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/bind-telegram',
+  component: BindTelegramPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
-  appRoute.addChildren([indexRoute, leadsRoute]),
+  appRoute.addChildren([indexRoute, leadsRoute, bindTelegramRoute]),
 ]);
 
 export const router = createRouter({ routeTree });
