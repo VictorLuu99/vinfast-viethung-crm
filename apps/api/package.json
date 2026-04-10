@@ -1,0 +1,33 @@
+{
+  "name": "@crm/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --local --persist-to .wrangler/state",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src --ext .ts",
+    "db:migrate:local": "wrangler d1 migrations apply crm_vfvh --local --persist-to .wrangler/state",
+    "db:seed:local": "tsx scripts/seed-local.ts"
+  },
+  "dependencies": {
+    "hono": "4.6.3",
+    "drizzle-orm": "0.35.0",
+    "zod": "3.23.8",
+    "@crm/shared": "workspace:*",
+    "@crm/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20241004.0",
+    "wrangler": "3.80.0",
+    "vitest": "2.1.2",
+    "@cloudflare/vitest-pool-workers": "0.5.15",
+    "miniflare": "3.20241004.0",
+    "typescript": "5.6.2",
+    "tsx": "4.19.1",
+    "better-sqlite3": "11.3.0"
+  }
+}
