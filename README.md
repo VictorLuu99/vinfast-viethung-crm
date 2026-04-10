@@ -100,3 +100,11 @@ Sub-plans 2–4 (notifications, dashboards, deploy) are written after this sub-p
 3. Set `ceo_group_chat_id` in `system_settings` table
 4. Set `telegram_group_id` on each branch row
 5. Users bind their chat ID at `/bind-telegram`
+
+## Scope of sub-plan 3
+
+- Reports API: dashboard, sales-performance, leaderboard, follow-up-needed, stale-leads
+- 4 role-based dashboard home pages (CEO, Admin, Marketing, Sale)
+- Leaderboard page with podium + ranked table
+- Follow-up needed page with 5-tab categorization
+- Updated sidebar navigation per role
