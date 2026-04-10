@@ -35,18 +35,18 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'Tong quan', icon: Home, roles: ['super_admin', 'admin', 'marketing', 'sale'], group: 'main' },
+  { to: '/', label: 'Tổng quan', icon: Home, roles: ['super_admin', 'admin', 'marketing', 'sale'], group: 'main' },
   { to: '/leads', label: 'Lead', icon: List, roles: ['super_admin', 'admin', 'marketing', 'sale'], group: 'main' },
   {
     to: '/follow-up',
-    label: 'Can cham soc',
+    label: 'Cần chăm sóc',
     icon: HeartPulse,
     roles: ['super_admin', 'admin', 'marketing', 'sale'],
     group: 'main',
   },
   {
     to: '/leaderboard',
-    label: 'Xep hang',
+    label: 'Xếp hạng',
     icon: Trophy,
     roles: ['super_admin', 'admin', 'marketing', 'sale'],
     group: 'main',
@@ -58,19 +58,19 @@ const NAV: NavItem[] = [
     roles: ['super_admin', 'admin', 'marketing', 'sale'],
     group: 'other',
   },
-  { to: '/admin/users', label: 'Nhan su', icon: Users, roles: ['super_admin', 'admin'], group: 'admin' },
-  { to: '/admin/branches', label: 'Co so', icon: Building2, roles: ['super_admin'], group: 'admin' },
+  { to: '/admin/users', label: 'Nhân sự', icon: Users, roles: ['super_admin', 'admin'], group: 'admin' },
+  { to: '/admin/branches', label: 'Cơ sở', icon: Building2, roles: ['super_admin'], group: 'admin' },
   {
     to: '/admin/vehicle-models',
-    label: 'Dong xe',
+    label: 'Dòng xe',
     icon: Car,
     roles: ['super_admin', 'admin'],
     group: 'admin',
   },
-  { to: '/admin/settings', label: 'Cai dat', icon: Settings, roles: ['super_admin'], group: 'admin' },
+  { to: '/admin/settings', label: 'Cài đặt', icon: Settings, roles: ['super_admin'], group: 'admin' },
   {
     to: '/guide',
-    label: 'Huong dan',
+    label: 'Hướng dẫn',
     icon: BookOpen,
     roles: ['super_admin', 'admin', 'marketing', 'sale'],
     group: 'other',
@@ -117,7 +117,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         <button
           onClick={onNavigate}
           className="ml-auto rounded-lg p-1.5 hover:bg-muted"
-          aria-label="Dong menu"
+          aria-label="Đóng menu"
         >
           <X className="h-5 w-5" />
         </button>
@@ -131,7 +131,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         {adminItems.length > 0 && (
           <>
             <div className="mt-4 mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Quan ly
+              Quản lý
             </div>
             {adminItems.map((item) => (
               <NavLink key={item.to} item={item} />
@@ -142,7 +142,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         {otherItems.length > 0 && (
           <>
             <div className="mt-4 mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Khac
+              Khác
             </div>
             {otherItems.map((item) => (
               <NavLink key={item.to} item={item} />

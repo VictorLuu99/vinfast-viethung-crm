@@ -42,29 +42,29 @@ interface Props {
 export function KpiCards({ totals }: Props) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-      <KpiCard label="Tong lead" value={totals.totalLeads} icon={Users} />
+      <KpiCard label="Tổng lead" value={totals.totalLeads} icon={Users} />
       <KpiCard
-        label="Da chot"
+        label="Đã chốt"
         value={totals.closed}
         color="text-green-600"
         icon={TrendingUp}
         iconColor="bg-green-100 text-green-600"
       />
       <KpiCard
-        label="Ti le chot"
+        label="Tỉ lệ chốt"
         value={`${totals.closeRate}%`}
         icon={Target}
         iconColor="bg-blue-100 text-blue-600"
       />
       <KpiCard
-        label="Nong ton"
+        label="Nóng tồn"
         value={totals.hotUnresolved}
         color="text-red-600"
         icon={TrendingDown}
         iconColor="bg-red-100 text-red-600"
       />
       <KpiCard
-        label="Roi 24h"
+        label="Rời 24h"
         value={totals.stale24h}
         color={totals.stale24h > 0 ? 'text-orange-600' : ''}
         icon={totals.stale24h > 0 ? AlertTriangle : Clock}

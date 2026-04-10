@@ -47,7 +47,7 @@ function UserMobileCard({
           <div className="font-mono text-sm text-muted-foreground">{u.username}</div>
         </div>
         <Badge variant={u.active ? 'success' : 'secondary'}>
-          {u.active ? 'Active' : 'Inactive'}
+          {u.active ? 'Hoạt động' : 'Tắt'}
         </Badge>
       </div>
       <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -56,16 +56,16 @@ function UserMobileCard({
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={onToggleActive}>
-          {u.active ? 'Tat' : 'Bat'}
+          {u.active ? 'Tắt' : 'Bật'}
         </Button>
         <Button variant="outline" size="sm" onClick={onResetPw}>
           <RotateCcw className="mr-1 h-3 w-3" />
-          Reset PW
+          Reset MK
         </Button>
         {!u.active && (
           <Button variant="destructive" size="sm" onClick={onArchive}>
             <Archive className="mr-1 h-3 w-3" />
-            Luu tru
+            Lưu trữ
           </Button>
         )}
       </div>
@@ -142,7 +142,7 @@ export function UsersAdminPage() {
       });
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else setError('Loi khong xac dinh');
+      else setError('Lỗi không xác định');
     }
   }
 
@@ -154,34 +154,34 @@ export function UsersAdminPage() {
   const users = usersData?.users ?? [];
 
   function handleResetPw(u: UserRow) {
-    const pw = prompt('Mat khau moi:');
+    const pw = prompt('Mật khẩu mới:');
     if (pw && pw.length >= 6) resetPwMut.mutate({ id: u.id, newPassword: pw });
   }
 
   function handleArchive(u: UserRow) {
-    if (confirm(`Luu tru user "${u.fullName}"? User se khong hien thi nua.`))
+    if (confirm(`Lưu trữ user "${u.fullName}"? User sẽ không hiển thị nữa.`))
       archiveMut.mutate({ id: u.id });
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg md:text-xl font-semibold">Quan ly nhan su</h1>
+        <h1 className="text-lg md:text-xl font-semibold">Quản lý nhân sự</h1>
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button size="sm" className="md:size-default">
               <Plus className="mr-1 h-4 w-4 md:mr-2" />
-              <span className="hidden sm:inline">Them user</span>
-              <span className="sm:hidden">Them</span>
+              <span className="hidden sm:inline">Thêm user</span>
+              <span className="sm:hidden">Thêm</span>
             </Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Them nhan su</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Thêm nhân sự</DialogTitle></DialogHeader>
             <div className="space-y-3">
-              <div><Label>Ho ten *</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
+              <div><Label>Họ tên *</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
               <div><Label>Username *</Label><Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="vd: linh.cs5" /></div>
               <div>
-                <Label>Mat khau *</Label>
+                <Label>Mật khẩu *</Label>
                 <div className="relative">
                   <Input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="viethung2026" />
                   <button
@@ -194,32 +194,32 @@ export function UsersAdminPage() {
                   </button>
                 </div>
               </div>
-              <div><Label>Display name</Label><Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Tu tao neu de trong" /></div>
+              <div><Label>Display name</Label><Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Tự tạo nếu để trống" /></div>
               <div>
-                <Label>Vai tro</Label>
+                <Label>Vai trò</Label>
                 <select className="w-full rounded-lg border bg-background px-3 py-2 text-sm" value={role} onChange={(e) => setRole(e.target.value)}>
                   {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
               </div>
               {(role === 'admin' || role === 'sale') && (
                 <div>
-                  <Label>Co so</Label>
+                  <Label>Cơ sở</Label>
                   <select className="w-full rounded-lg border bg-background px-3 py-2 text-sm" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-                    <option value="">— Chon co so —</option>
+                    <option value="">— Chọn cơ sở —</option>
                     {(branches.data?.branches ?? []).map(b => <option key={b.id} value={b.id}>{b.code} - {b.name}</option>)}
                   </select>
                 </div>
               )}
               {error && <p className="text-sm text-destructive">{error}</p>}
               <Button onClick={handleCreate} disabled={!username || !password || !fullName || createMut.isPending} className="w-full">
-                {createMut.isPending ? 'Dang tao...' : 'Tao nhan su'}
+                {createMut.isPending ? 'Đang tạo...' : 'Tạo nhân sự'}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
-      {isLoading && <p className="text-muted-foreground">Dang tai...</p>}
+      {isLoading && <p className="text-muted-foreground">Đang tải...</p>}
 
       {/* Mobile card view */}
       <div className="flex flex-col gap-3 md:hidden">
@@ -240,11 +240,11 @@ export function UsersAdminPage() {
           <thead className="bg-muted/50 text-left">
             <tr>
               <th className="px-4 py-3 font-medium">Username</th>
-              <th className="px-4 py-3 font-medium">Ho ten</th>
-              <th className="px-4 py-3 font-medium">Vai tro</th>
-              <th className="px-4 py-3 font-medium">Co so</th>
-              <th className="px-4 py-3 font-medium">Trang thai</th>
-              <th className="px-4 py-3 font-medium">Hanh dong</th>
+              <th className="px-4 py-3 font-medium">Họ tên</th>
+              <th className="px-4 py-3 font-medium">Vai trò</th>
+              <th className="px-4 py-3 font-medium">Cơ sở</th>
+              <th className="px-4 py-3 font-medium">Trạng thái</th>
+              <th className="px-4 py-3 font-medium">Hành động</th>
             </tr>
           </thead>
           <tbody>
@@ -255,7 +255,7 @@ export function UsersAdminPage() {
                 <td className="px-4 py-3"><Badge variant="outline">{u.role}</Badge></td>
                 <td className="px-4 py-3">{u.branchId?.toUpperCase() ?? '—'}</td>
                 <td className="px-4 py-3">
-                  <Badge variant={u.active ? 'success' : 'secondary'}>{u.active ? 'Active' : 'Inactive'}</Badge>
+                  <Badge variant={u.active ? 'success' : 'secondary'}>{u.active ? 'Hoạt động' : 'Tắt'}</Badge>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2">
@@ -264,14 +264,14 @@ export function UsersAdminPage() {
                       size="sm"
                       onClick={() => toggleActiveMut.mutate({ id: u.id, active: !u.active })}
                     >
-                      {u.active ? 'Tat' : 'Bat'}
+                      {u.active ? 'Tắt' : 'Bật'}
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => handleResetPw(u)}>
-                      Reset PW
+                      Reset MK
                     </Button>
                     {!u.active && (
                       <Button variant="destructive" size="sm" onClick={() => handleArchive(u)}>
-                        Luu tru
+                        Lưu trữ
                       </Button>
                     )}
                   </div>

@@ -9,21 +9,21 @@ interface Props {
 export function ActionNeeded({ followUp }: Props) {
   const items = [
     {
-      label: 'Chua tiep nhan',
+      label: 'Chưa tiếp nhận',
       count: followUp.uncontacted,
       icon: AlertTriangle,
       bg: 'bg-red-50 border-red-200',
       iconColor: 'text-red-500',
     },
     {
-      label: 'Qua 24h khong update',
+      label: 'Quá 24h không update',
       count: followUp.stale24h,
       icon: Clock,
       bg: 'bg-orange-50 border-orange-200',
       iconColor: 'text-orange-500',
     },
     {
-      label: 'Lead Nong chua chot',
+      label: 'Lead Nóng chưa chốt',
       count: followUp.hot3d,
       icon: Flame,
       bg: 'bg-yellow-50 border-yellow-200',
@@ -35,7 +35,7 @@ export function ActionNeeded({ followUp }: Props) {
     <div className="space-y-3">
       <h2 className="font-semibold text-sm md:text-base flex items-center gap-2">
         <Flame className="h-4 w-4 text-orange-500" />
-        Can lam ngay
+        Cần làm ngay
       </h2>
       <div className="grid gap-2 sm:grid-cols-3">
         {items.map((i) => {

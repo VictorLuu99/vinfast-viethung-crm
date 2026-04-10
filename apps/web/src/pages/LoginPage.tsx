@@ -36,9 +36,9 @@ export function LoginPage() {
       await login(username, password);
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.status === 401 ? 'Sai ten dang nhap hoac mat khau' : err.message);
+        setError(err.status === 401 ? 'Sai tên đăng nhập hoặc mật khẩu' : err.message);
       } else {
-        setError('Loi khong xac dinh');
+        setError('Lỗi không xác định');
       }
     } finally {
       setSubmitting(false);
@@ -51,11 +51,11 @@ export function LoginPage() {
         <div className="mb-6 flex justify-center">
           <img src={logoSrc} alt="VinFast Viet Hung" className="h-16 w-auto" />
         </div>
-        <h1 className="mb-1 text-center text-xl font-bold">Dang nhap CRM</h1>
-        <p className="mb-6 text-center text-sm text-muted-foreground">VinFast Viet Hung</p>
+        <h1 className="mb-1 text-center text-xl font-bold">Đăng nhập CRM</h1>
+        <p className="mb-6 text-center text-sm text-muted-foreground">VinFast Việt Hùng</p>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="username">Ten dang nhap</Label>
+            <Label htmlFor="username">Tên đăng nhập</Label>
             <Input
               id="username"
               autoFocus
@@ -66,7 +66,7 @@ export function LoginPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="password">Mat khau</Label>
+            <Label htmlFor="password">Mật khẩu</Label>
             <div className="relative">
               <Input
                 id="password"
@@ -81,7 +81,7 @@ export function LoginPage() {
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
                 onClick={() => setShowPassword(!showPassword)}
                 tabIndex={-1}
-                aria-label={showPassword ? 'An mat khau' : 'Hien mat khau'}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -93,7 +93,7 @@ export function LoginPage() {
             </div>
           )}
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? 'Dang dang nhap...' : 'Dang nhap'}
+            {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </Button>
         </form>
       </Card>

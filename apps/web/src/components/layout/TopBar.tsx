@@ -43,7 +43,7 @@ export function TopBar({ onMenuToggle }: Props) {
         </span>
         <Button variant="ghost" size="sm" onClick={() => void handleLogout()} className="h-9 px-2 md:px-3">
           <LogOut className="h-4 w-4 md:mr-2" />
-          <span className="hidden md:inline">Dang xuat</span>
+          <span className="hidden md:inline">Đăng xuất</span>
         </Button>
       </div>
     </header>

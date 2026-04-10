@@ -25,12 +25,12 @@ interface VehicleModel {
 
 const CATEGORY_LABELS: Record<string, string> = {
   scooter: 'Xe ga',
-  motorbike: 'Xe so / con',
+  motorbike: 'Xe số / côn',
 };
 
 function formatVND(n: number | null) {
   if (n == null) return '—';
-  return n.toLocaleString('vi-VN') + ' d';
+  return n.toLocaleString('vi-VN') + ' đ';
 }
 
 export function VehicleModelsAdminPage() {
@@ -112,15 +112,15 @@ export function VehicleModelsAdminPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg md:text-xl font-semibold">Quan ly dong xe</h1>
+        <h1 className="text-lg md:text-xl font-semibold">Quản lý dòng xe</h1>
         <Button onClick={openCreate} size="sm" className="md:size-default">
           <Plus className="mr-1 h-4 w-4" />
-          <span className="hidden sm:inline">Them dong xe</span>
-          <span className="sm:hidden">Them</span>
+          <span className="hidden sm:inline">Thêm dòng xe</span>
+          <span className="sm:hidden">Thêm</span>
         </Button>
       </div>
 
-      {isLoading && <p className="text-muted-foreground">Dang tai...</p>}
+      {isLoading && <p className="text-muted-foreground">Đang tải...</p>}
 
       {/* Mobile card view */}
       <div className="flex flex-col gap-3 md:hidden">
@@ -134,14 +134,14 @@ export function VehicleModelsAdminPage() {
                 </div>
               </div>
               <Badge variant={m.active ? 'success' : 'secondary'}>
-                {m.active ? 'Dang hien' : 'Da an'}
+                {m.active ? 'Đang hiện' : 'Đã ẩn'}
               </Badge>
             </div>
             <div className="mt-2 text-sm font-medium">{formatVND(m.basePrice)}</div>
             <div className="mt-3 flex gap-2">
               <Button size="sm" variant="outline" onClick={() => openEdit(m)}>
                 <Pencil className="mr-1 h-3 w-3" />
-                Sua
+                Sửa
               </Button>
               <Button
                 size="sm"
@@ -149,7 +149,7 @@ export function VehicleModelsAdminPage() {
                 onClick={() => toggleMut.mutate(m.id)}
                 disabled={toggleMut.isPending}
               >
-                {m.active ? 'An' : 'Hien'}
+                {m.active ? 'Ẩn' : 'Hiện'}
               </Button>
             </div>
           </Card>
@@ -161,12 +161,12 @@ export function VehicleModelsAdminPage() {
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50">
             <tr>
-              <th className="px-4 py-3 text-left font-medium">Ten</th>
-              <th className="px-4 py-3 text-left font-medium">Danh muc</th>
-              <th className="px-4 py-3 text-right font-medium">Gia co ban</th>
-              <th className="px-4 py-3 text-center font-medium">Thu tu</th>
-              <th className="px-4 py-3 text-center font-medium">Trang thai</th>
-              <th className="px-4 py-3 text-right font-medium">Thao tac</th>
+              <th className="px-4 py-3 text-left font-medium">Tên</th>
+              <th className="px-4 py-3 text-left font-medium">Danh mục</th>
+              <th className="px-4 py-3 text-right font-medium">Giá cơ bản</th>
+              <th className="px-4 py-3 text-center font-medium">Thứ tự</th>
+              <th className="px-4 py-3 text-center font-medium">Trạng thái</th>
+              <th className="px-4 py-3 text-right font-medium">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -178,13 +178,13 @@ export function VehicleModelsAdminPage() {
                 <td className="px-4 py-3 text-center">{m.sortOrder}</td>
                 <td className="px-4 py-3 text-center">
                   <Badge variant={m.active ? 'success' : 'secondary'}>
-                    {m.active ? 'Dang hien' : 'Da an'}
+                    {m.active ? 'Đang hiện' : 'Đã ẩn'}
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-2">
                     <Button size="sm" variant="outline" onClick={() => openEdit(m)}>
-                      Sua
+                      Sửa
                     </Button>
                     <Button
                       size="sm"
@@ -192,7 +192,7 @@ export function VehicleModelsAdminPage() {
                       onClick={() => toggleMut.mutate(m.id)}
                       disabled={toggleMut.isPending}
                     >
-                      {m.active ? 'An' : 'Hien'}
+                      {m.active ? 'Ẩn' : 'Hiện'}
                     </Button>
                   </div>
                 </td>
@@ -205,26 +205,26 @@ export function VehicleModelsAdminPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Sua dong xe' : 'Them dong xe'}</DialogTitle>
+            <DialogTitle>{editingId ? 'Sửa dòng xe' : 'Thêm dòng xe'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label>Ten dong xe</Label>
+              <Label>Tên dòng xe</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div>
-              <Label>Danh muc</Label>
+              <Label>Danh mục</Label>
               <select
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
                 <option value="scooter">Xe ga</option>
-                <option value="motorbike">Xe so / con</option>
+                <option value="motorbike">Xe số / côn</option>
               </select>
             </div>
             <div>
-              <Label>Gia co ban (VND)</Label>
+              <Label>Giá cơ bản (VND)</Label>
               <Input
                 type="number"
                 value={basePrice}
@@ -233,7 +233,7 @@ export function VehicleModelsAdminPage() {
               />
             </div>
             <div>
-              <Label>Thu tu hien thi</Label>
+              <Label>Thứ tự hiển thị</Label>
               <Input
                 type="number"
                 value={sortOrder}
@@ -242,10 +242,10 @@ export function VehicleModelsAdminPage() {
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={closeDialog}>
-                Huy
+                Huỷ
               </Button>
               <Button type="submit" disabled={isPending}>
-                {editingId ? 'Luu' : 'Them'}
+                {editingId ? 'Lưu' : 'Thêm'}
               </Button>
             </div>
           </form>

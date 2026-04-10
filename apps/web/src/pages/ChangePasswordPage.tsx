@@ -30,11 +30,11 @@ export function ChangePasswordPage() {
     e.preventDefault();
     setError(null);
     if (newPassword !== confirm) {
-      setError('Mat khau xac nhan khong khop');
+      setError('Mật khẩu xác nhận không khớp');
       return;
     }
     if (newPassword.length < 6) {
-      setError('Mat khau moi toi thieu 6 ky tu');
+      setError('Mật khẩu mới tối thiểu 6 ký tự');
       return;
     }
     setSubmitting(true);
@@ -46,7 +46,7 @@ export function ChangePasswordPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else setError('Loi khong xac dinh');
+      else setError('Lỗi không xác định');
     } finally {
       setSubmitting(false);
     }
@@ -97,16 +97,16 @@ export function ChangePasswordPage() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-sm p-6 md:p-8 shadow-lg">
-        <h1 className="mb-2 text-center text-xl font-bold">Doi mat khau</h1>
+        <h1 className="mb-2 text-center text-xl font-bold">Đổi mật khẩu</h1>
         {forced && (
           <p className="mb-4 text-center text-sm text-muted-foreground">
-            Day la lan dau dang nhap — vui long doi mat khau truoc khi tiep tuc.
+            Đây là lần đầu đăng nhập — vui lòng đổi mật khẩu trước khi tiếp tục.
           </p>
         )}
         <form onSubmit={onSubmit} className="space-y-4">
           <PasswordField
             id="old"
-            label="Mat khau hien tai"
+            label="Mật khẩu hiện tại"
             value={oldPassword}
             onChange={setOldPassword}
             show={showOld}
@@ -114,7 +114,7 @@ export function ChangePasswordPage() {
           />
           <PasswordField
             id="new"
-            label="Mat khau moi"
+            label="Mật khẩu mới"
             value={newPassword}
             onChange={setNewPassword}
             show={showNew}
@@ -122,7 +122,7 @@ export function ChangePasswordPage() {
           />
           <PasswordField
             id="confirm"
-            label="Xac nhan mat khau moi"
+            label="Xác nhận mật khẩu mới"
             value={confirm}
             onChange={setConfirm}
             show={showConfirm}
@@ -134,7 +134,7 @@ export function ChangePasswordPage() {
             </div>
           )}
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? 'Dang doi...' : 'Doi mat khau'}
+            {submitting ? 'Đang đổi...' : 'Đổi mật khẩu'}
           </Button>
         </form>
       </Card>

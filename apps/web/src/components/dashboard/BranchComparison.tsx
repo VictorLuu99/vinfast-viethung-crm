@@ -8,7 +8,7 @@ export function BranchComparison({ data }: Props) {
   const maxTotal = Math.max(...data.map((d) => d.total), 1);
   return (
     <Card className="p-4">
-      <h3 className="mb-3 font-semibold text-sm md:text-base">So sanh co so</h3>
+      <h3 className="mb-3 font-semibold text-sm md:text-base">So sánh cơ sở</h3>
       <div className="space-y-2.5">
         {data.map((d) => (
           <div key={d.branchName} className="flex items-center gap-2 text-sm">

@@ -33,7 +33,7 @@ function MobileCard({ lead, customer, onOpen }: LeadListItem & { onOpen: (id: st
       </div>
       <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
         <span>{new Date(lead.receivedAt).toLocaleDateString('vi-VN')}</span>
-        <span className={cn(d > 1 ? 'font-semibold text-red-600' : '')}>Ton {d}d</span>
+        <span className={cn(d > 1 ? 'font-semibold text-red-600' : '')}>Tồn {d}d</span>
       </div>
     </div>
   );
@@ -44,7 +44,7 @@ export function LeadList({ items, onOpen }: Props) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border bg-card p-12 text-center">
         <div className="text-3xl mb-2">📋</div>
-        <p className="text-muted-foreground">Chua co lead nao.</p>
+        <p className="text-muted-foreground">Chưa có lead nào.</p>
       </div>
     );
   }
@@ -63,12 +63,12 @@ export function LeadList({ items, onOpen }: Props) {
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left">
             <tr>
-              <th className="px-4 py-3 font-medium">Uu tien</th>
-              <th className="px-4 py-3 font-medium">Ten</th>
-              <th className="px-4 py-3 font-medium">SDT</th>
-              <th className="px-4 py-3 font-medium">Trang thai</th>
-              <th className="px-4 py-3 font-medium">Ngay nhan</th>
-              <th className="px-4 py-3 font-medium">Ton</th>
+              <th className="px-4 py-3 font-medium">Ưu tiên</th>
+              <th className="px-4 py-3 font-medium">Tên</th>
+              <th className="px-4 py-3 font-medium">SĐT</th>
+              <th className="px-4 py-3 font-medium">Trạng thái</th>
+              <th className="px-4 py-3 font-medium">Ngày nhận</th>
+              <th className="px-4 py-3 font-medium">Tồn</th>
             </tr>
           </thead>
           <tbody>

@@ -16,7 +16,7 @@ export function LeadFilters({ value, onChange }: Props) {
           value={value.status ?? ''}
           onChange={(e) => onChange({ ...value, status: e.target.value || undefined })}
         >
-          <option value="">Tat ca trang thai</option>
+          <option value="">Tất cả trạng thái</option>
           {Object.entries(STATUS_LABELS).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
@@ -28,16 +28,16 @@ export function LeadFilters({ value, onChange }: Props) {
           value={value.priority ?? ''}
           onChange={(e) => onChange({ ...value, priority: e.target.value || undefined })}
         >
-          <option value="">Tat ca uu tien</option>
-          <option value="hot">Nong</option>
-          <option value="warm">Am</option>
-          <option value="cold">Lanh</option>
+          <option value="">Tất cả ưu tiên</option>
+          <option value="hot">Nóng</option>
+          <option value="warm">Ấm</option>
+          <option value="cold">Lạnh</option>
         </select>
       </div>
       <div className="relative sm:w-60">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Tim SDT/ten..."
+          placeholder="Tìm SĐT/tên..."
           value={value.q ?? ''}
           onChange={(e) => onChange({ ...value, q: e.target.value || undefined })}
           className="pl-9"

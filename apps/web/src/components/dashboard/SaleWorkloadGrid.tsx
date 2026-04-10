@@ -3,12 +3,12 @@ import { useSalesPerformance } from '@/hooks/useReports';
 
 export function SaleWorkloadGrid() {
   const { data, isLoading } = useSalesPerformance();
-  if (isLoading) return <p className="text-muted-foreground">Dang tai...</p>;
+  if (isLoading) return <p className="text-muted-foreground">Đang tải...</p>;
   const sales = data?.sales ?? [];
 
   return (
     <div>
-      <h3 className="mb-3 font-semibold text-sm md:text-base">Workload cac Sale</h3>
+      <h3 className="mb-3 font-semibold text-sm md:text-base">Workload các Sale</h3>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {sales.map((s: any) => (
           <Card key={s.saleId} className="p-3">
@@ -19,8 +19,8 @@ export function SaleWorkloadGrid() {
               <div className="min-w-0 flex-1">
                 <div className="font-medium text-sm truncate">{s.displayName}</div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Cham: {s.total - s.purchased - s.lost}</span>
-                  <span className="text-green-600 font-medium">Chot: {s.purchased} ({s.closeRate}%)</span>
+                  <span>Chăm: {s.total - s.purchased - s.lost}</span>
+                  <span className="text-green-600 font-medium">Chốt: {s.purchased} ({s.closeRate}%)</span>
                 </div>
               </div>
             </div>

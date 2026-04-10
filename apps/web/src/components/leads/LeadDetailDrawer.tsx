@@ -31,11 +31,11 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Chi tiet Lead</SheetTitle>
+          <SheetTitle>Chi tiết Lead</SheetTitle>
         </SheetHeader>
         {isLoading && (
           <div className="flex items-center justify-center py-12 text-muted-foreground">
-            Dang tai...
+            Đang tải...
           </div>
         )}
         {data && (
@@ -76,7 +76,7 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
                 className="w-full gap-2"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Tiep nhan
+                Tiếp nhận
               </Button>
             )}
 
@@ -93,7 +93,7 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
 
             {data.lead.saleNote && (
               <div>
-                <div className="text-sm font-medium mb-1">Ghi chu Sale</div>
+                <div className="text-sm font-medium mb-1">Ghi chú Sale</div>
                 <p className="rounded-lg bg-muted/50 p-3 text-sm whitespace-pre-wrap">
                   {data.lead.saleNote}
                 </p>
@@ -101,7 +101,7 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
             )}
             {data.lead.adminNote && (
               <div>
-                <div className="text-sm font-medium mb-1">Ghi chu Admin</div>
+                <div className="text-sm font-medium mb-1">Ghi chú Admin</div>
                 <p className="rounded-lg bg-muted/50 p-3 text-sm whitespace-pre-wrap">
                   {data.lead.adminNote}
                 </p>

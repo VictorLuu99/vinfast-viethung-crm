@@ -9,7 +9,7 @@ export function StatusPipeline({ data }: Props) {
   const total = data.reduce((s, d) => s + d.count, 0) || 1;
   return (
     <Card className="p-4">
-      <h3 className="mb-3 font-semibold text-sm md:text-base">Phan bo trang thai</h3>
+      <h3 className="mb-3 font-semibold text-sm md:text-base">Phân bố trạng thái</h3>
       <div className="space-y-2">
         {data
           .sort((a, b) => b.count - a.count)

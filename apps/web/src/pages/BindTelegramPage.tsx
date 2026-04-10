@@ -24,7 +24,7 @@ export function BindTelegramPage() {
       setSuccess(true);
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else setError('Loi khong xac dinh');
+      else setError('Lỗi không xác định');
     } finally {
       setSubmitting(false);
     }
@@ -36,28 +36,28 @@ export function BindTelegramPage() {
     <div className="mx-auto max-w-lg">
       <div className="flex items-center gap-2 mb-4">
         <MessageCircle className="h-5 w-5 text-primary" />
-        <h1 className="text-lg md:text-2xl font-bold">Ket noi Telegram</h1>
+        <h1 className="text-lg md:text-2xl font-bold">Kết nối Telegram</h1>
       </div>
       <Card className="p-4 md:p-6 space-y-4">
         {isConnected && !success && (
           <div className="flex items-center gap-2 rounded-xl border border-green-300 bg-green-50 p-3 text-sm text-green-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            Da ket noi Telegram (Chat ID: {user?.telegramChatId})
+            Đã kết nối Telegram (Chat ID: {user?.telegramChatId})
           </div>
         )}
 
         <div className="space-y-3 text-sm text-muted-foreground">
           <div className="flex gap-3">
             <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">1</div>
-            <p>Mo Telegram, tim bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">@vfvh_crm_bot</a></p>
+            <p>Mở Telegram, tìm bot <a href="https://t.me/vfvh_crm_bot" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">@vfvh_crm_bot</a></p>
           </div>
           <div className="flex gap-3">
             <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">2</div>
-            <p>Gui lenh <code className="bg-muted px-1.5 py-0.5 rounded text-xs">/start</code> cho bot</p>
+            <p>Gửi lệnh <code className="bg-muted px-1.5 py-0.5 rounded text-xs">/start</code> cho bot</p>
           </div>
           <div className="flex gap-3">
             <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">3</div>
-            <p>Bot se tra ve Chat ID. Nhap vao o duoi day:</p>
+            <p>Bot sẽ trả về Chat ID. Nhập vào ô dưới đây:</p>
           </div>
         </div>
 
@@ -78,12 +78,12 @@ export function BindTelegramPage() {
         {success && (
           <div className="flex items-center gap-2 rounded-xl border border-green-300 bg-green-50 p-3 text-sm text-green-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            Ket noi thanh cong! Ban se nhan thong bao qua Telegram.
+            Kết nối thành công! Bạn sẽ nhận thông báo qua Telegram.
           </div>
         )}
 
         <Button onClick={onSubmit} disabled={!chatId || submitting} className="w-full">
-          {submitting ? 'Dang ket noi...' : isConnected ? 'Cap nhat Chat ID' : 'Ket noi Telegram'}
+          {submitting ? 'Đang kết nối...' : isConnected ? 'Cập nhật Chat ID' : 'Kết nối Telegram'}
         </Button>
       </Card>
     </div>

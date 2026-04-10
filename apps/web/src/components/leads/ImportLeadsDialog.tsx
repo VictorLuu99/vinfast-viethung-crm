@@ -77,7 +77,7 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
     }
     // Validate phone
     if (!mapped.phone) {
-      mapped._error = 'Thiếu SDT';
+      mapped._error = 'Thiếu SĐT';
     }
     return mapped;
   });
@@ -258,9 +258,9 @@ export function ImportLeadsDialog() {
             <div className="rounded-md border border-green-300 bg-green-50 p-4 text-sm">
               <p className="font-semibold text-green-800">Import hoàn tất!</p>
               <ul className="mt-2 space-y-1">
-                <li>Da tao: <strong>{result.created}</strong> lead</li>
-                <li>Bo qua: <strong>{result.skipped}</strong></li>
-                <li>Tong: {result.total}</li>
+                <li>Đã tạo: <strong>{result.created}</strong> lead</li>
+                <li>Bỏ qua: <strong>{result.skipped}</strong></li>
+                <li>Tổng: {result.total}</li>
               </ul>
             </div>
 
@@ -270,7 +270,7 @@ export function ImportLeadsDialog() {
                 <div className="max-h-40 overflow-y-auto text-xs space-y-1">
                   {result.errors.map((e, i) => (
                     <div key={i} className="text-red-700">
-                      Dong {e.row}: {e.phone} — {e.error}
+                      Dòng {e.row}: {e.phone} — {e.error}
                     </div>
                   ))}
                 </div>
@@ -278,8 +278,8 @@ export function ImportLeadsDialog() {
             )}
 
             <div className="flex gap-2">
-              <Button onClick={() => { reset(); setOpen(false); }} className="flex-1">Dong</Button>
-              <Button variant="outline" onClick={reset} className="flex-1">Import them</Button>
+              <Button onClick={() => { reset(); setOpen(false); }} className="flex-1">Đóng</Button>
+              <Button variant="outline" onClick={reset} className="flex-1">Import thêm</Button>
             </div>
           </div>
         )}

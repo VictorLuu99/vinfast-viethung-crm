@@ -16,7 +16,7 @@ const RANK_BG = [
 
 export function LeaderboardPage() {
   const { data, isLoading } = useLeaderboard();
-  if (isLoading) return <p className="text-muted-foreground">Dang tai...</p>;
+  if (isLoading) return <p className="text-muted-foreground">Đang tải...</p>;
   const sales = data?.sales ?? [];
 
   const top3 = sales.slice(0, 3);
@@ -26,7 +26,7 @@ export function LeaderboardPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-2">
         <Trophy className="h-5 w-5 text-yellow-500" />
-        <h1 className="text-lg md:text-2xl font-bold">Bang xep hang</h1>
+        <h1 className="text-lg md:text-2xl font-bold">Bảng xếp hạng</h1>
       </div>
 
       {top3.length > 0 && (
@@ -73,10 +73,10 @@ export function LeaderboardPage() {
             <tr>
               <th className="px-4 py-3 font-medium">#</th>
               <th className="px-4 py-3 font-medium">Sale</th>
-              <th className="px-4 py-3 font-medium">Tong KH</th>
-              <th className="px-4 py-3 font-medium">Da chot</th>
-              <th className="px-4 py-3 font-medium">Ti le</th>
-              <th className="px-4 py-3 font-medium">Xep hang</th>
+              <th className="px-4 py-3 font-medium">Tổng KH</th>
+              <th className="px-4 py-3 font-medium">Đã chốt</th>
+              <th className="px-4 py-3 font-medium">Tỉ lệ</th>
+              <th className="px-4 py-3 font-medium">Xếp hạng</th>
             </tr>
           </thead>
           <tbody>
@@ -97,7 +97,7 @@ export function LeaderboardPage() {
       {sales.length === 0 && (
         <div className="flex flex-col items-center justify-center rounded-xl border bg-card p-12 text-center">
           <Trophy className="h-8 w-8 text-muted-foreground/50 mb-2" />
-          <p className="text-muted-foreground">Chua co du lieu xep hang.</p>
+          <p className="text-muted-foreground">Chưa có dữ liệu xếp hạng.</p>
         </div>
       )}
     </div>

@@ -9,11 +9,11 @@ import { cn } from '@/lib/utils';
 type Tab = 'uncontacted' | 'stale24h' | 'hot3d' | 'considering7d' | 'new14d';
 
 const TABS: Array<{ key: Tab; label: string; shortLabel: string; status?: string; sort?: string }> = [
-  { key: 'uncontacted', label: 'Chua tiep nhan', shortLabel: 'Chua TN', status: 'uncontacted' },
-  { key: 'stale24h', label: 'Qua 24h', shortLabel: '24h', sort: 'stale' },
-  { key: 'hot3d', label: 'Nong 3d+', shortLabel: '3d+' },
-  { key: 'considering7d', label: 'Can nhac 7d+', shortLabel: '7d+', status: 'considering', sort: 'stale' },
-  { key: 'new14d', label: 'Nhan TT 14d+', shortLabel: '14d+', status: 'new', sort: 'stale' },
+  { key: 'uncontacted', label: 'Chưa tiếp nhận', shortLabel: 'Chưa TN', status: 'uncontacted' },
+  { key: 'stale24h', label: 'Quá 24h', shortLabel: '24h', sort: 'stale' },
+  { key: 'hot3d', label: 'Nóng 3d+', shortLabel: '3d+' },
+  { key: 'considering7d', label: 'Cân nhắc 7d+', shortLabel: '7d+', status: 'considering', sort: 'stale' },
+  { key: 'new14d', label: 'Nhận TT 14d+', shortLabel: '14d+', status: 'new', sort: 'stale' },
 ];
 
 export function FollowUpPage() {
@@ -41,7 +41,7 @@ export function FollowUpPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg md:text-xl font-semibold">Can cham soc</h1>
+      <h1 className="text-lg md:text-xl font-semibold">Cần chăm sóc</h1>
       <div className="flex overflow-x-auto gap-2 pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap scrollbar-thin">
         {TABS.map((t) => (
           <button
@@ -62,7 +62,7 @@ export function FollowUpPage() {
           </button>
         ))}
       </div>
-      {leads.isLoading && <p className="text-muted-foreground">Dang tai...</p>}
+      {leads.isLoading && <p className="text-muted-foreground">Đang tải...</p>}
       {leads.data && <LeadList items={leads.data.leads} onOpen={setOpenId} />}
       <LeadDetailDrawer leadId={openId} onClose={() => setOpenId(null)} />
     </div>
