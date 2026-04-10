@@ -25,8 +25,8 @@ export function createApp() {
   app.route('/api/v1/customers', customersRoutes);
   app.route('/api/v1/leads', leadsRoutes);
   app.route('/api/v1/reports', reportsRoutes);
+  app.route('/api/v1/telegram', telegramWebhookRoutes); // before catalog — no auth required
   app.route('/api/v1', catalogRoutes);
-  app.route('/api/v1/telegram', telegramWebhookRoutes);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Route not found' } }, 404));
 
