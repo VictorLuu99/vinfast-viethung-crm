@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { idSchema, phoneSchema, paginationSchema } from './common.js';
+import { LEAD_STATUSES, PRIORITIES } from '../enums.js';
+
+export const leadStatusSchema = z.enum(LEAD_STATUSES);
+export const prioritySchema = z.enum(PRIORITIES);
+
+export const leadSchema = z.object({
+  id: idSchema,
+  customerId: idSchema,
+  branchId: idSchema.nullable(),
+  assignedSaleId: idSchema.nullable(),
+  sourceId: idSchema.nullable(),
+  status: leadStatusSchema,
+  priority: prioritySchema,
+  receivedAt: z.number(),
+  assignedAt: z.number().nullable(),
+  acceptedAt: z.number().nullable(),
+  lastStatusAt: z.number(),
+  saleNote: z.string().nullable(),
+  adminNote: z.string().nullable(),
+  closedAt: z.number().nullable(),
+  createdBy: idSchema,
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+export type Lead = z.infer<typeof leadSchema>;
+
+export const createLeadInputSchema = z.object({
+  phone: phoneSchema,
+  fullName: z.string().min(1).max(100),
+  area: z.string().max(100).nullable().optional(),
+  sourceId: idSchema,
+  vehicleModelIds: z.array(idSchema).default([]),
+  priority: prioritySchema.default('warm'),
+  adminNote: z.string().max(2000).nullable().optional(),
+  assignToSaleId: idSchema.nullable().optional(),
+  branchId: idSchema.nullable().optional(), // derived from assignee if not provided
+  /** When client has seen a duplicate warning, they pass the existing customerId here to merge history */
+  mergeIntoCustomerId: idSchema.nullable().optional(),
+});
+export type CreateLeadInput = z.infer<typeof createLeadInputSchema>;
+
+export const updateLeadInfoInputSchema = z.object({
+  fullName: z.string().min(1).max(100).optional(),
+  area: z.string().max(100).nullable().optional(),
+  sourceId: idSchema.optional(),
+  vehicleModelIds: z.array(idSchema).optional(),
+  priority: prioritySchema.optional(),
+  adminNote: z.string().max(2000).nullable().optional(),
+});
+
+export const assignLeadInputSchema = z.object({ saleId: idSchema });
+
+export const changeStatusInputSchema = z.object({
+  status: leadStatusSchema,
+  note: z.string().max(2000).nullable().optional(),
+});
+
+export const changePriorityInputSchema = z.object({ priority: prioritySchema });
+
+export const addNoteInputSchema = z.object({
+  content: z.string().min(1).max(2000),
+  type: z.enum(['sale', 'admin']),
+});
+
+export const listLeadsQuerySchema = paginationSchema.extend({
+  status: leadStatusSchema.optional(),
+  priority: prioritySchema.optional(),
+  branchId: idSchema.optional(),
+  saleId: idSchema.optional(),
+  sourceId: idSchema.optional(),
+  q: z.string().max(100).optional(),
+  dateFrom: z.coerce.number().optional(),
+  dateTo: z.coerce.number().optional(),
+  sort: z.enum(['newest', 'oldest', 'stale']).default('newest'),
+});
+export type ListLeadsQuery = z.infer<typeof listLeadsQuerySchema>;
+
+export const mergeLeadsInputSchema = z.object({
+  primaryLeadId: idSchema,
+  mergeLeadIds: z.array(idSchema).min(1).max(10),
+});
