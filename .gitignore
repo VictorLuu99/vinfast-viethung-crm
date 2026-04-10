@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.wrangler/
+.mf/
+.cache/
+*.log
+.DS_Store
+coverage/
+.env
+.env.local
+.env.*.local
+.vite/
+playwright-report/
+test-results/
+.turbo/

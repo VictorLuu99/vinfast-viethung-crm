@@ -1,0 +1,25 @@
+{
+  "name": "crm-vfvh",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20.10.0"
+  },
+  "scripts": {
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "dev": "pnpm --parallel --filter=@crm/api --filter=@crm/web dev",
+    "db:generate": "pnpm --filter @crm/db generate",
+    "db:migrate:local": "pnpm --filter @crm/api db:migrate:local",
+    "db:seed:local": "pnpm --filter @crm/api db:seed:local",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.3.3",
+    "typescript": "5.6.2"
+  }
+}
