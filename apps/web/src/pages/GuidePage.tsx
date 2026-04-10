@@ -61,7 +61,7 @@ function GuideOnboarding() {
         <div>
           <h3 className="font-semibold mb-2">Nhân viên đăng nhập lần đầu</h3>
           <Step n={1}>
-            Mở app tại địa chỉ được cung cấp (VD: crm.vfvh.vn)
+            Mở app tại <code className="bg-muted px-1 rounded">app.vinfastviethung.com</code>
           </Step>
           <Step n={2}>
             Nhập username + mật khẩu ban đầu do CEO/Admin cung cấp

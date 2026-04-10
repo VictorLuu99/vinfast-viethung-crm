@@ -2,6 +2,12 @@
 
 Internal CRM for VinFast electric motorcycle dealership (6 branches, ~30–50 users).
 
+## Production URLs
+
+- **Web App:** https://app.vinfastviethung.com
+- **API:** https://api-crm.vinfastviethung.com
+- **Fallback API:** https://crm-vfvh-api.victorluu99.workers.dev
+
 See [`docs/superpowers/specs/2026-04-10-crm-vfvh-mvp-design.md`](docs/superpowers/specs/2026-04-10-crm-vfvh-mvp-design.md) for the full design spec.
 
 ## Stack
@@ -93,13 +99,27 @@ Sub-plans 2–4 (notifications, dashboards, deploy) are written after this sub-p
 - Bind Telegram self-service (API + web page at /bind-telegram)
 - 5 cron triggers configured in wrangler.toml
 
+### Production deploy
+
+```bash
+# Build + deploy API (Worker)
+cd apps/api
+CLOUDFLARE_ACCOUNT_ID=fa2d121bef68dce48efd907dcc068dfb npx wrangler deploy
+
+# Build + deploy Web (Pages)
+cd apps/web
+VITE_API_URL=https://api-crm.vinfastviethung.com/api/v1 npx vite build
+CLOUDFLARE_ACCOUNT_ID=fa2d121bef68dce48efd907dcc068dfb npx wrangler pages deploy dist --project-name crm-vfvh --commit-dirty=true
+```
+
 ### Telegram setup
 
 1. Create a bot via [@BotFather](https://t.me/BotFather)
 2. Set `TELEGRAM_BOT_TOKEN` via `wrangler secret put TELEGRAM_BOT_TOKEN`
-3. Set `ceo_group_chat_id` in `system_settings` table
-4. Set `telegram_group_id` on each branch row
-5. Users bind their chat ID at `/bind-telegram`
+3. Set webhook: `curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://api-crm.vinfastviethung.com/api/v1/telegram/webhook"`
+4. Create 1 supergroup with Topics → set Group ID + Topic IDs per branch in CRM admin
+5. Set `ceo_group_chat_id` in CRM Settings page
+6. Users bind their chat ID at `/bind-telegram` (or send `/start` to bot)
 
 ## Scope of sub-plan 3
 

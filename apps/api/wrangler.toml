@@ -13,7 +13,7 @@ migrations_dir = "../../packages/db/src/migrations"
 
 [vars]
 ENVIRONMENT = "production"
-APP_URL = "https://crm-vfvh.pages.dev"
+APP_URL = "https://app.vinfastviethung.com"
 
 # Cron triggers (UTC times; VN = UTC+7):
 # */5  = dispatch pending notifications
