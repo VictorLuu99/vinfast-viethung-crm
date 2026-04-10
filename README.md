@@ -108,3 +108,10 @@ Sub-plans 2–4 (notifications, dashboards, deploy) are written after this sub-p
 - Leaderboard page with podium + ranked table
 - Follow-up needed page with 5-tab categorization
 - Updated sidebar navigation per role
+
+## Scope of sub-plan 4
+
+- Catalog API: GET /lead-sources, GET /vehicle-models, GET/PATCH /settings
+- Admin pages: user management, branch management, system settings
+- Web hooks now fetch from API (replaced hardcoded static lists)
+- Sidebar: admin section visible to super_admin + admin
