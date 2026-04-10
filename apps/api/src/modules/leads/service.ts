@@ -46,16 +46,24 @@ export async function createLeadService(
   actor: AuthedUser,
   input: CreateLeadInput,
 ): Promise<CreateLeadResult> {
-  if (!['super_admin', 'admin', 'marketing'].includes(actor.role)) {
+  if (!['super_admin', 'admin', 'marketing', 'sale'].includes(actor.role)) {
     throw new BadRequestError('Not allowed to create leads');
+  }
+
+  // Sale creates leads for themselves — force assign + branch
+  let assignToSaleId: string | null = input.assignToSaleId ?? null;
+  let inputBranchId: string | null = input.branchId ?? null;
+  if (actor.role === 'sale') {
+    assignToSaleId = actor.id;
+    inputBranchId = actor.branchId;
   }
 
   const now = Date.now();
 
   // Validate assigned sale if provided
-  let branchId: string | null = input.branchId ?? null;
-  if (input.assignToSaleId) {
-    const sale = await deps.usersRepo.getById(input.assignToSaleId);
+  let branchId: string | null = inputBranchId;
+  if (assignToSaleId && actor.role !== 'sale') {
+    const sale = await deps.usersRepo.getById(assignToSaleId);
     if (!sale || sale.role !== 'sale' || !sale.active) {
       throw new BadRequestError('Invalid assignee (must be an active sale)');
     }
@@ -104,12 +112,12 @@ export async function createLeadService(
     id: leadId,
     customerId: customer.id,
     branchId,
-    assignedSaleId: input.assignToSaleId ?? null,
+    assignedSaleId: assignToSaleId,
     sourceId: input.sourceId,
     status: 'uncontacted',
     priority: input.priority,
     receivedAt: now,
-    assignedAt: input.assignToSaleId ? now : null,
+    assignedAt: assignToSaleId ? now : null,
     acceptedAt: null,
     lastStatusAt: now,
     saleNote: null,
@@ -134,16 +142,16 @@ export async function createLeadService(
     type: 'created',
   });
 
-  if (input.assignToSaleId) {
+  if (assignToSaleId) {
     await deps.leadsRepo.insertActivity({
       id: newId(),
       leadId,
       userId: actor.id,
       type: 'assigned',
-      toValue: JSON.stringify({ saleId: input.assignToSaleId }),
+      toValue: JSON.stringify({ saleId: assignToSaleId }),
     });
     const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
-    await emitLeadAssigned(ctx, lead, input.assignToSaleId);
+    await emitLeadAssigned(ctx, lead, assignToSaleId);
   }
 
   return { lead, duplicateWarning };

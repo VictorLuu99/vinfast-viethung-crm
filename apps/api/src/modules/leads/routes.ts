@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import {
   createLeadInputSchema,
   updateLeadInfoInputSchema,
@@ -27,6 +28,7 @@ import {
   listLeadsService,
   getLeadDetailService,
 } from './service.js';
+import { bulkImportLeads } from './bulk.js';
 
 export const leadsRoutes = new Hono<{
   Bindings: CloudflareBindings;
@@ -58,6 +60,29 @@ leadsRoutes.post('/', async (c) => {
   const input = createLeadInputSchema.parse(await c.req.json());
   const result = await createLeadService(deps(c), actor, input);
   return c.json(result, 201);
+});
+
+const importRowSchema = z.object({
+  phone: z.string(),
+  fullName: z.string().nullable().optional(),
+  area: z.string().nullable().optional(),
+  sourceId: z.string().nullable().optional(),
+  priority: z.enum(['hot', 'warm', 'cold']).nullable().optional(),
+  adminNote: z.string().nullable().optional(),
+  saleNote: z.string().nullable().optional(),
+  assignToSaleId: z.string().nullable().optional(),
+});
+
+const bulkImportSchema = z.object({
+  rows: z.array(importRowSchema).min(1).max(500),
+});
+
+leadsRoutes.post('/bulk-import', async (c) => {
+  const actor = getUser(c as any);
+  const { rows } = bulkImportSchema.parse(await c.req.json());
+  const db = createDb(c.env.DB);
+  const result = await bulkImportLeads(db, actor, rows);
+  return c.json(result);
 });
 
 leadsRoutes.get('/:id', async (c) => {

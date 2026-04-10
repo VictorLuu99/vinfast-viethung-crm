@@ -48,18 +48,21 @@ describe('POST /api/v1/leads', () => {
     expect(body.duplicateWarning!.previousLeads.length).toBe(1);
   });
 
-  it('sale cannot create leads', async () => {
+  it('sale creates lead auto-assigned to self', async () => {
     const { app, env, seeds } = await setupTestApp();
     const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         phone: '0900000000',
-        fullName: 'X',
+        fullName: 'Sale-created lead',
         sourceId: 'fb_ads',
       }),
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    const body = await res.json() as { lead: { assignedSaleId: string; branchId: string } };
+    expect(body.lead.assignedSaleId).toBe(seeds.saleCs1A.id);
+    expect(body.lead.branchId).toBe('cs1');
   });
 
   it('rejects assignment to a non-sale user', async () => {
@@ -437,5 +440,51 @@ describe('POST /api/v1/leads/:id/close-purchase', () => {
       },
     );
     expect(res2.status).toBe(409);
+  });
+});
+
+describe('POST /api/v1/leads/bulk-import', () => {
+  it('marketing imports multiple leads', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          { phone: '0801111111', fullName: 'Import 1', sourceId: 'fb_ads', priority: 'hot' },
+          { phone: '0802222222', fullName: 'Import 2' },
+          { phone: '', fullName: 'No phone' }, // should be skipped
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    expect(body.created).toBe(2);
+    expect(body.skipped).toBe(1);
+    expect(body.errors).toHaveLength(1);
+    expect(body.errors[0].error).toContain('SDT');
+  });
+
+  it('sale imports leads auto-assigned to self', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          { phone: '0811111111', fullName: 'Sale Import 1' },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    expect(body.created).toBe(1);
+
+    // Verify the lead is assigned to the sale
+    const listRes = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads');
+    const listBody = await listRes.json() as any;
+    const imported = listBody.leads.find((l: any) => l.customer.phone === '+84811111111');
+    expect(imported).toBeDefined();
+    expect(imported.lead.assignedSaleId).toBe(seeds.saleCs1A.id);
   });
 });

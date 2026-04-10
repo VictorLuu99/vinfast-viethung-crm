@@ -12,9 +12,12 @@ import { Label } from '@/components/ui/label';
 import { useCreateLead } from '@/hooks/useLeads';
 import { useSalesWithLoad } from '@/hooks/useSales';
 import { useLeadSources } from '@/hooks/useLeadSources';
+import { useAuth } from '@/hooks/useAuth';
 import { api, ApiError } from '@/lib/api';
 
 export function CreateLeadDialog() {
+  const { user } = useAuth();
+  const isSale = user?.role === 'sale';
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
@@ -142,24 +145,26 @@ export function CreateLeadDialog() {
               <option value="cold">🔵 Lạnh</option>
             </select>
           </div>
-          <div>
-            <Label htmlFor="sale">Sale phụ trách</Label>
-            <select
-              id="sale"
-              className="w-full rounded-md border px-3 py-2 text-sm"
-              value={assignToSaleId}
-              onChange={(e) => setAssignToSaleId(e.target.value)}
-            >
-              <option value="">— Chưa gán —</option>
-              {[...(sales.data?.sales ?? [])]
-                .sort((a, b) => a.activeLeadCount - b.activeLeadCount)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.displayName} (đang chăm {s.activeLeadCount})
-                  </option>
-                ))}
-            </select>
-          </div>
+          {!isSale && (
+            <div>
+              <Label htmlFor="sale">Sale phụ trách</Label>
+              <select
+                id="sale"
+                className="w-full rounded-md border px-3 py-2 text-sm"
+                value={assignToSaleId}
+                onChange={(e) => setAssignToSaleId(e.target.value)}
+              >
+                <option value="">— Chưa gán —</option>
+                {[...(sales.data?.sales ?? [])]
+                  .sort((a, b) => a.activeLeadCount - b.activeLeadCount)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.displayName} (đang chăm {s.activeLeadCount})
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={create.isPending}>
             {create.isPending ? 'Đang tạo…' : 'Tạo lead'}

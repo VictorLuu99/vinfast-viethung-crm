@@ -13,30 +13,31 @@
     "test:watch": "vitest --config vitest.config.ts"
   },
   "dependencies": {
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
+    "@crm/shared": "workspace:*",
     "@tanstack/react-query": "5.59.0",
     "@tanstack/react-router": "1.58.15",
-    "zod": "3.23.8",
-    "@crm/shared": "workspace:*",
+    "class-variance-authority": "0.7.0",
     "clsx": "2.1.1",
-    "tailwind-merge": "2.5.2",
     "lucide-react": "0.447.0",
-    "class-variance-authority": "0.7.0"
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tailwind-merge": "2.5.2",
+    "xlsx": "^0.18.5",
+    "zod": "3.23.8"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "6.5.0",
+    "@testing-library/react": "16.0.1",
+    "@testing-library/user-event": "14.5.2",
     "@types/react": "18.3.11",
     "@types/react-dom": "18.3.0",
     "@vitejs/plugin-react": "4.3.1",
-    "vite": "5.4.8",
-    "typescript": "5.6.2",
-    "vitest": "2.1.2",
-    "@testing-library/react": "16.0.1",
-    "@testing-library/user-event": "14.5.2",
-    "@testing-library/jest-dom": "6.5.0",
+    "autoprefixer": "10.4.20",
     "jsdom": "25.0.1",
-    "tailwindcss": "3.4.13",
     "postcss": "8.4.47",
-    "autoprefixer": "10.4.20"
+    "tailwindcss": "3.4.13",
+    "typescript": "5.6.2",
+    "vite": "5.4.8",
+    "vitest": "2.1.2"
   }
 }
