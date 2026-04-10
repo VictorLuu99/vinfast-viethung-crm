@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { Home, List, Trophy, HeartPulse, MessageCircle } from 'lucide-react';
+import { Home, List, Trophy, HeartPulse, MessageCircle, Users, Building2, Settings } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
-  to: '/' | '/leads' | '/follow-up' | '/leaderboard' | '/bind-telegram';
+  to: '/' | '/leads' | '/follow-up' | '/leaderboard' | '/bind-telegram' | '/admin/users' | '/admin/branches' | '/admin/settings';
   label: string;
   icon: typeof Home;
   roles: Array<'super_admin' | 'admin' | 'marketing' | 'sale'>;
@@ -16,6 +16,9 @@ const NAV: NavItem[] = [
   { to: '/follow-up', label: 'Cần chăm sóc', icon: HeartPulse, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
   { to: '/leaderboard', label: 'Xếp hạng', icon: Trophy, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
   { to: '/bind-telegram', label: 'Telegram', icon: MessageCircle, roles: ['super_admin', 'admin', 'marketing', 'sale'] },
+  { to: '/admin/users', label: 'Nhân sự', icon: Users, roles: ['super_admin', 'admin'] },
+  { to: '/admin/branches', label: 'Cơ sở', icon: Building2, roles: ['super_admin'] },
+  { to: '/admin/settings', label: 'Cài đặt', icon: Settings, roles: ['super_admin'] },
 ];
 
 export function Sidebar() {

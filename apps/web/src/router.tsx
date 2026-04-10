@@ -13,6 +13,9 @@ import { FollowUpPage } from '@/pages/FollowUpPage';
 import { BindTelegramPage } from '@/pages/BindTelegramPage';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppShell } from '@/components/layout/AppShell';
+import { UsersAdminPage } from '@/pages/UsersAdminPage';
+import { BranchesAdminPage } from '@/pages/BranchesAdminPage';
+import { SettingsPage } from '@/pages/SettingsPage';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -74,10 +77,37 @@ const followUpRoute = createRoute({
   component: FollowUpPage,
 });
 
+const usersAdminRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/users',
+  component: UsersAdminPage,
+});
+
+const branchesAdminRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/branches',
+  component: BranchesAdminPage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/settings',
+  component: SettingsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   changePasswordRoute,
-  appRoute.addChildren([indexRoute, leadsRoute, bindTelegramRoute, leaderboardRoute, followUpRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    leadsRoute,
+    bindTelegramRoute,
+    leaderboardRoute,
+    followUpRoute,
+    usersAdminRoute,
+    branchesAdminRoute,
+    settingsRoute,
+  ]),
 ]);
 
 export const router = createRouter({ routeTree });

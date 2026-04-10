@@ -1,23 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 
-const SEED_SOURCES = [
-  { id: 'fb_ads', name: 'FB Ads' },
-  { id: 'comment_fb', name: 'Comment FB' },
-  { id: 'inbox_fb', name: 'Inbox FB' },
-  { id: 'zalo', name: 'Zalo OA' },
-  { id: 'call_in', name: 'Gọi đến' },
-  { id: 'website', name: 'Website' },
-  { id: 'referral', name: 'Giới thiệu' },
-  { id: 'tiktok', name: 'TikTok' },
-  { id: 'event', name: 'Sự kiện' },
-  { id: 'old_customer', name: 'Khách cũ' },
-  { id: 'carry_over', name: 'Chuyển tháng' },
-];
+export interface LeadSource {
+  id: string;
+  name: string;
+  icon: string | null;
+  sortOrder: number;
+  active: boolean;
+}
 
 export function useLeadSources() {
   return useQuery({
     queryKey: ['lead-sources'],
-    queryFn: async () => SEED_SOURCES,
-    staleTime: Infinity,
+    queryFn: async () => {
+      const body = await api.get<{ sources: LeadSource[] }>('/lead-sources');
+      return body.sources;
+    },
+    staleTime: 60 * 60 * 1000, // 1h cache
   });
 }

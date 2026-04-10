@@ -1,22 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 
-const SEED_VEHICLES = [
-  { id: 'feliz-s', name: 'Feliz S' },
-  { id: 'feliz-2025', name: 'Feliz 2025' },
-  { id: 'evo-lite', name: 'Evo Lite' },
-  { id: 'evo-grand', name: 'Evo Grand' },
-  { id: 'evo-max', name: 'Evo Max' },
-  { id: 'klara-s', name: 'Klara S' },
-  { id: 'klara-a2', name: 'Klara A2' },
-  { id: 'vento-neo', name: 'Vento Neo' },
-  { id: 'theon-s', name: 'Theon S' },
-  { id: 'tempest', name: 'Tempest' },
-];
+export interface VehicleModel {
+  id: string;
+  name: string;
+  category: string | null;
+  basePrice: number | null;
+  active: boolean;
+  sortOrder: number;
+}
 
 export function useVehicleModels() {
   return useQuery({
     queryKey: ['vehicle-models'],
-    queryFn: async () => SEED_VEHICLES,
-    staleTime: Infinity,
+    queryFn: async () => {
+      const body = await api.get<{ models: VehicleModel[] }>('/vehicle-models');
+      return body.models;
+    },
+    staleTime: 60 * 60 * 1000,
   });
 }
