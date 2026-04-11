@@ -97,6 +97,16 @@ export async function getFollowUpNeeded(db: AppDb, actor: AuthedUser) {
   return repo.followUpNeeded(branchId, saleId);
 }
 
+export async function getMarketingPerformance(
+  db: AppDb,
+  actor: AuthedUser,
+  query: { branchId?: string; dateFrom?: number; dateTo?: number },
+) {
+  const repo = createReportsRepo(db);
+  const branchId = scopeBranch(actor, query.branchId);
+  return repo.marketingPerformance(branchId, query.dateFrom, query.dateTo);
+}
+
 export async function getStaleLeads(db: AppDb, actor: AuthedUser) {
   const repo = createReportsRepo(db);
   return repo.followUpNeeded(scopeBranch(actor), scopeSale(actor));

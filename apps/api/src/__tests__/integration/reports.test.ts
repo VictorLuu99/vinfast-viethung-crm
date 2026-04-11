@@ -92,4 +92,31 @@ describe('reports API', () => {
     expect(res.status).toBe(200);
     // Sale sees only own leads — seeded lead should count
   });
+
+  it('GET /reports/marketing-performance returns MKT lead counts', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.superAdmin.id, '/api/v1/reports/marketing-performance');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: any[] };
+    expect(body.data).toBeInstanceOf(Array);
+    if (body.data.length > 0) {
+      expect(body.data[0]).toHaveProperty('userId');
+      expect(body.data[0]).toHaveProperty('displayName');
+      expect(body.data[0]).toHaveProperty('totalLeads');
+      expect(typeof body.data[0].totalLeads).toBe('number');
+    }
+  });
+
+  it('GET /reports/marketing-performance accepts dateFrom/dateTo', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const now = Date.now();
+    const monthAgo = now - 30 * 24 * 60 * 60 * 1000;
+    const res = await authedFetch(
+      app, env, seeds.superAdmin.id,
+      `/api/v1/reports/marketing-performance?dateFrom=${monthAgo}&dateTo=${now}`,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: any[] };
+    expect(body.data).toBeInstanceOf(Array);
+  });
 });

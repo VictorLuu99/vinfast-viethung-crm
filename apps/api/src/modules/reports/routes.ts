@@ -9,6 +9,7 @@ import {
   getLeaderboard,
   getFollowUpNeeded,
   getStaleLeads,
+  getMarketingPerformance,
 } from './service.js';
 
 export const reportsRoutes = new Hono<{
@@ -65,4 +66,12 @@ reportsRoutes.get('/stale-leads', async (c) => {
   const db = createDb(c.env.DB);
   const data = await getStaleLeads(db, actor);
   return c.json(data);
+});
+
+reportsRoutes.get('/marketing-performance', async (c) => {
+  const actor = getUser(c as any);
+  const query = dashboardQuery.parse(Object.fromEntries(new URL(c.req.url).searchParams));
+  const db = createDb(c.env.DB);
+  const data = await getMarketingPerformance(db, actor, query);
+  return c.json({ data });
 });

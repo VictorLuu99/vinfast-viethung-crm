@@ -127,6 +127,34 @@ export function createReportsRepo(db: AppDb) {
       return enriched.sort((a, b) => b.closeRate - a.closeRate);
     },
 
+    /** Marketing performance: lead counts per marketing user */
+    async marketingPerformance(branchId?: string, dateFrom?: number, dateTo?: number) {
+      const conditions = [];
+      if (branchId) conditions.push(eq(leads.branchId, branchId));
+      if (dateFrom) conditions.push(sql`${leads.createdAt} >= ${dateFrom}`);
+      if (dateTo) conditions.push(sql`${leads.createdAt} <= ${dateTo}`);
+
+      const mktUsers = await db.select().from(users).where(eq(users.role, 'marketing'));
+      if (mktUsers.length === 0) return [];
+
+      const results = [];
+      for (const mkt of mktUsers) {
+        const mktConditions = [...conditions, eq(leads.createdBy, mkt.id)];
+        const where = mktConditions.length > 1 ? and(...mktConditions) : mktConditions[0];
+        const [row] = await db
+          .select({ count: sql<number>`COUNT(*)`.as('count') })
+          .from(leads)
+          .where(where);
+        results.push({
+          userId: mkt.id,
+          displayName: mkt.displayName,
+          totalLeads: Number(row?.count ?? 0),
+        });
+      }
+
+      return results.sort((a, b) => b.totalLeads - a.totalLeads);
+    },
+
     /** Follow-up needed: 5 categories of leads that need attention */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async followUpNeeded(branchId?: string, saleId?: string) {
