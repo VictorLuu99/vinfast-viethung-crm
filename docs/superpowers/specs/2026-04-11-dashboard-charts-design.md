@@ -33,10 +33,10 @@ This spec covers only the Dashboard Charts feature. A separate spec will cover t
 
 ## API
 
-### Existing endpoints (no changes needed)
+### Existing endpoints
 
-- `GET /reports/dashboard?branchId&dateFrom&dateTo` — provides `totals` for KPI cards
-- `GET /reports/sales-performance?branchId&dateFrom&dateTo` — per-sale breakdown with `total`, `purchased`, `closeRate`, `noteRate`
+- `GET /reports/dashboard?branchId&dateFrom&dateTo` — response: `{ data: { totals, statusDistribution, sourceDistribution, branchComparison, followUp } }`. Used for KPI cards (`totals.totalLeads`, `totals.closeRate`).
+- `GET /reports/sales-performance?branchId` — response: `{ data: { sales: [{ saleId, displayName, branchId, total, purchased, closeRate, noteRate, ... }] } }`. `noteRate` = % of leads where the sale has added at least one note.
 
 ### New endpoint
 
@@ -55,15 +55,23 @@ Response:
 
 **Location:** `apps/api/src/modules/reports/routes.ts` (add route), `apps/api/src/modules/reports/repo.ts` (add query), `apps/api/src/modules/reports/service.ts` (add logic).
 
-### Modification to existing endpoint
+### Modifications to existing endpoints
 
-**`GET /reports/sales-performance`** — add `staleRate` field to each sale's response object. Calculated as: (number of leads with no status update in 24h) / total leads * 100.
+**`GET /reports/sales-performance`** — two changes:
+
+1. **Add `dateFrom`/`dateTo` query params.** The route currently only reads `branchId`. Add `dateFrom` and `dateTo` parsing to the route, pass through to service/repo to filter leads by `createdAt` within the date range.
+
+2. **Add `staleRate` field** to each sale's response object. `staleRate` = (number of leads whose latest `lead_activities` entry is older than 24h from now) / total leads * 100. This is always calculated relative to current time (not the date range), because it measures current engagement quality.
+
+**`useDashboard` hook** — currently accepts `branchId` only. Add `dateFrom`/`dateTo` params to match the API it already calls.
+
+**`useSalesPerformance` hook** — add `dateFrom`/`dateTo` params.
 
 ## Charts
 
 ### Library
 
-`recharts` — add to `apps/web/package.json` as production dependency.
+`recharts` (^2.15) — add to `apps/web/package.json` as production dependency. Run `pnpm install` from monorepo root.
 
 ### Components
 
@@ -73,7 +81,7 @@ All in `apps/web/src/components/stats/`:
 |-----------|-----------|-------------|-------|---------|
 | `LeadsBySaleChart.tsx` | Recharts `PieChart` (donut) | sales-performance `total` | Blue (#3b82f6 palette) | Donut with legend: name + % + count |
 | `CloseRateChart.tsx` | Recharts `BarChart` (horizontal) | sales-performance `closeRate` | Green (#10b981 palette) | Sorted high→low, label % |
-| `CareQualityChart.tsx` | Recharts `BarChart` (horizontal) | sales-performance avg(noteRate, 100-staleRate) | Amber (#f59e0b palette) | Sorted high→low, label % |
+| `CareQualityChart.tsx` | Recharts `BarChart` (horizontal) | sales-performance `careScore` = avg(`noteRate`, 100 - `staleRate`) computed in frontend | Amber (#f59e0b palette) | Sorted high→low, label % |
 | `LeadsByMarketingChart.tsx` | Recharts `PieChart` (donut) | marketing-performance `totalLeads` | Purple (#a855f7 palette) | Donut with legend: name + % + count |
 
 ### Shared behavior
@@ -96,7 +104,7 @@ All in `apps/web/src/components/stats/`:
 | Quý này | Start of current quarter | now |
 | Năm nay | Jan 1 of current year | now |
 
-Selecting a preset re-fetches all 3 API calls with updated `dateFrom`/`dateTo`. State is local to component.
+Selecting a preset re-fetches all 3 API calls with updated `dateFrom`/`dateTo`. State is local to component. All date values are ms-epoch integers (consistent with DB schema).
 
 ### Branch filter
 
@@ -116,9 +124,15 @@ New hook in `apps/web/src/hooks/useReports.ts`:
 
 - `useMarketingPerformance(branchId?, dateFrom?, dateTo?)` — calls `GET /reports/marketing-performance`
 
-Existing hooks to reuse:
-- `useDashboard(branchId?, dateFrom?, dateTo?)` — for KPI totals
-- `useSalesPerformance(branchId?)` — needs dateFrom/dateTo params added
+Existing hooks to update:
+- `useDashboard(branchId?, dateFrom?, dateTo?)` — add dateFrom/dateTo params (API already supports them)
+- `useSalesPerformance(branchId?, dateFrom?, dateTo?)` — add dateFrom/dateTo params (API route also needs updating)
+
+**Query keys** must include `dateFrom`, `dateTo`, and `branchId` so TanStack Query refetches when filters change. Example: `['sales-performance', branchId, dateFrom, dateTo]`.
+
+### Route registration
+
+Add `/stats` route to TanStack Router route tree in `apps/web/src/routeTree.gen.ts` (auto-generated) by creating `apps/web/src/routes/stats.tsx` (or equivalent file-based route).
 
 ## Out of Scope
 
