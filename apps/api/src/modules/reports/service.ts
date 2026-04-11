@@ -78,11 +78,11 @@ export async function getDashboard(
 export async function getSalesPerformance(
   db: AppDb,
   actor: AuthedUser,
-  query: { branchId?: string },
+  query: { branchId?: string; dateFrom?: number; dateTo?: number },
 ) {
   const repo = createReportsRepo(db);
   const branchId = scopeBranch(actor, query.branchId);
-  return repo.salesPerformance(branchId);
+  return repo.salesPerformance(branchId, query.dateFrom, query.dateTo);
 }
 
 export async function getLeaderboard(db: AppDb, _actor: AuthedUser) {

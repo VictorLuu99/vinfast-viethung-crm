@@ -44,8 +44,12 @@ export function createReportsRepo(db: AppDb) {
     },
 
     /** Sales performance: per-sale breakdown */
-    async salesPerformance(branchId?: string) {
-      const where = branchId ? eq(leads.branchId, branchId) : undefined;
+    async salesPerformance(branchId?: string, dateFrom?: number, dateTo?: number) {
+      const conditions = [];
+      if (branchId) conditions.push(eq(leads.branchId, branchId));
+      if (dateFrom) conditions.push(sql`${leads.createdAt} >= ${dateFrom}`);
+      if (dateTo) conditions.push(sql`${leads.createdAt} <= ${dateTo}`);
+      const where = conditions.length > 0 ? and(...conditions) : undefined;
       const rows = await db
         .select({
           saleId: leads.assignedSaleId,

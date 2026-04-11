@@ -32,11 +32,17 @@ reportsRoutes.get('/dashboard', async (c) => {
   return c.json(data);
 });
 
+const salesPerfQuery = z.object({
+  branchId: z.string().optional(),
+  dateFrom: z.coerce.number().optional(),
+  dateTo: z.coerce.number().optional(),
+});
+
 reportsRoutes.get('/sales-performance', async (c) => {
   const actor = getUser(c as any);
-  const branchId = c.req.query('branchId');
+  const query = salesPerfQuery.parse(Object.fromEntries(new URL(c.req.url).searchParams));
   const db = createDb(c.env.DB);
-  const data = await getSalesPerformance(db, actor, { branchId });
+  const data = await getSalesPerformance(db, actor, query);
   return c.json({ sales: data });
 });
 

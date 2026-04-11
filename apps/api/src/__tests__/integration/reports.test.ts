@@ -62,6 +62,19 @@ describe('reports API', () => {
     expect(typeof body.new14d).toBe('number');
   });
 
+  it('GET /reports/sales-performance accepts dateFrom/dateTo', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const now = Date.now();
+    const monthAgo = now - 30 * 24 * 60 * 60 * 1000;
+    const res = await authedFetch(
+      app, env, seeds.superAdmin.id,
+      `/api/v1/reports/sales-performance?dateFrom=${monthAgo}&dateTo=${now}`,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { sales: any[] };
+    expect(body.sales).toBeInstanceOf(Array);
+  });
+
   it('GET /reports/follow-up-needed for sale is scoped to own leads', async () => {
     const { app, env, seeds } = await setupTestApp();
     const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/reports/follow-up-needed');
