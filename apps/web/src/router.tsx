@@ -18,6 +18,7 @@ import { BranchesAdminPage } from '@/pages/BranchesAdminPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { GuidePage } from '@/pages/GuidePage';
 import { VehicleModelsAdminPage } from '@/pages/VehicleModelsAdminPage';
+import { StatsPage } from '@/pages/StatsPage';
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -79,6 +80,12 @@ const followUpRoute = createRoute({
   component: FollowUpPage,
 });
 
+const statsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stats',
+  component: StatsPage,
+});
+
 const usersAdminRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin/users',
@@ -118,6 +125,7 @@ const routeTree = rootRoute.addChildren([
     bindTelegramRoute,
     leaderboardRoute,
     followUpRoute,
+    statsRoute,
     usersAdminRoute,
     branchesAdminRoute,
     settingsRoute,

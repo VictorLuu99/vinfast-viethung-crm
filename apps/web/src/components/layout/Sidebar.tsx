@@ -11,6 +11,7 @@ import {
   BookOpen,
   Car,
   X,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,7 @@ interface NavItem {
     | '/leads'
     | '/follow-up'
     | '/leaderboard'
+    | '/stats'
     | '/bind-telegram'
     | '/admin/users'
     | '/admin/branches'
@@ -48,6 +50,13 @@ const NAV: NavItem[] = [
     to: '/leaderboard',
     label: 'Xếp hạng',
     icon: Trophy,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
+  {
+    to: '/stats',
+    label: 'Thống kê',
+    icon: BarChart3,
     roles: ['super_admin', 'admin', 'marketing', 'sale'],
     group: 'main',
   },
