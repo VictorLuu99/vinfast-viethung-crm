@@ -75,6 +75,17 @@ describe('reports API', () => {
     expect(body.sales).toBeInstanceOf(Array);
   });
 
+  it('GET /reports/sales-performance includes staleRate', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.superAdmin.id, '/api/v1/reports/sales-performance');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { sales: any[] };
+    if (body.sales.length > 0) {
+      expect(body.sales[0]).toHaveProperty('staleRate');
+      expect(typeof body.sales[0].staleRate).toBe('number');
+    }
+  });
+
   it('GET /reports/follow-up-needed for sale is scoped to own leads', async () => {
     const { app, env, seeds } = await setupTestApp();
     const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/reports/follow-up-needed');

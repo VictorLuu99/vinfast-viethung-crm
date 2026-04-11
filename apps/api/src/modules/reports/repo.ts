@@ -81,6 +81,19 @@ export function createReportsRepo(db: AppDb) {
         const closeRate = total > 0 ? ((purchased / total) * 100).toFixed(1) : '0.0';
         const noteRate = total > 0 ? ((Number(row.hasNote) / total) * 100).toFixed(1) : '0.0';
 
+        const staleCount = await db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(and(
+            eq(leads.assignedSaleId, row.saleId!),
+            sql`${leads.status} NOT IN ('purchased','lost')`,
+            sql`${leads.lastStatusAt} < ${Date.now() - DAY_MS}`,
+            ...(branchId ? [eq(leads.branchId, branchId)] : []),
+          ));
+        const staleRate = total > 0
+          ? parseFloat(((Number(staleCount[0]?.c ?? 0) / total) * 100).toFixed(1))
+          : 0;
+
         let rank: string;
         const cr = parseFloat(closeRate);
         if (cr >= 20) rank = '★★★ Xuất sắc';
@@ -106,6 +119,7 @@ export function createReportsRepo(db: AppDb) {
           hasNote: Number(row.hasNote),
           closeRate: parseFloat(closeRate),
           noteRate: parseFloat(noteRate),
+          staleRate,
           rank,
         });
       }
