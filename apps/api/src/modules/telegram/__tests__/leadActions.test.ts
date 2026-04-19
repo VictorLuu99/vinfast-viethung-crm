@@ -137,18 +137,13 @@ describe('lead action callbacks (l.acc / l.st / l.pr)', () => {
     const fetchSpy = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true })));
     vi.stubGlobal('fetch', fetchSpy);
 
-    // sale role cannot edit lead info, so use admin to test priority change
-    // Actually: the assigned sale should be able to change priority via this flow?
-    // Looking at service: changePriorityService uses assertCanEditLeadInfo — sale cannot.
-    // So bind admin.cs1 instead.
-    await createUsersRepo(db).update(seeds.adminCs1.id, { telegramChatId: '222' });
-
+    // sale can now edit info on their own leads — use the already-bound saleCs1A (chatId 111)
     await postWebhook(app, env, {
       update_id: 202,
       callback_query: {
         id: 'cbq-pr',
-        from: { id: 222 },
-        message: { chat: { id: 222 } },
+        from: { id: 111 },
+        message: { chat: { id: 111 } },
         data: `l.pr:${lead.id}:hot`,
       },
     });

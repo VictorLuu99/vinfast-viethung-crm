@@ -52,8 +52,10 @@ describe('leads access', () => {
       expect(canEditLeadInfo(adminCs1, leadCs2Unassigned)).toBe(false);
       expect(canEditLeadInfo(adminCs2, leadCs1OwnedBySale1A)).toBe(false);
     });
-    it('sale cannot edit lead info', () => {
-      expect(canEditLeadInfo(saleCs1A, leadCs1OwnedBySale1A)).toBe(false);
+    it('sale can edit info on own leads only', () => {
+      expect(canEditLeadInfo(saleCs1A, leadCs1OwnedBySale1A)).toBe(true);
+      expect(canEditLeadInfo(saleCs1B, leadCs1OwnedBySale1A)).toBe(false);
+      expect(canEditLeadInfo(saleCs1A, leadCs2Unassigned)).toBe(false);
     });
   });
 

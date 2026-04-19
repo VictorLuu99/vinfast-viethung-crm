@@ -15,7 +15,8 @@ export function canViewLead(actor: AuthedUser, lead: LeadForAccess): boolean {
 export function canEditLeadInfo(actor: AuthedUser, lead: LeadForAccess): boolean {
   if (actor.role === 'super_admin' || actor.role === 'marketing') return true;
   if (actor.role === 'admin') return actor.branchId === lead.branchId;
-  return false; // sale cannot edit info
+  if (actor.role === 'sale') return actor.id === lead.assignedSaleId;
+  return false;
 }
 
 export function canChangeStatus(actor: AuthedUser, lead: LeadForAccess): boolean {
