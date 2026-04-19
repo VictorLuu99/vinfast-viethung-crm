@@ -20,6 +20,55 @@
 
 ---
 
+## Phase 0 — Pre-flight inspection
+
+### Task 0: Read existing APIs before coding
+
+Before touching handlers (Tasks 8, 13-23), inspect these exact signatures and note them down. The plan below references them with placeholders — fix the placeholders with the actual shape before writing code in each dependent task.
+
+- [ ] **Step 1: Read `apps/api/src/env.ts` — `AuthedUser` type**
+
+Note the exact shape (id, role, branchId, displayName, username, plus anything else). Task 8's returned object must match.
+
+- [ ] **Step 2: Read `apps/api/src/lib/errors.ts` — error codes**
+
+Look for `AppError` subclasses' `.code` field values (e.g., `not_found`, `bad_request`, `conflict`, `forbidden`). Task 15's `safeCall` error mapping must use the real codes.
+
+- [ ] **Step 3: Read `apps/api/src/modules/leads/repo.ts` — `list()` signature**
+
+Note: supported `sort` values, whether rows include `customerName`/`customerPhone`, whether `forceSaleId` exists and how `status` param works (single string vs array). If `list()` doesn't support multi-status filter, plan is to add `listByStatusesForSale` in Task 13 Step 4.
+
+- [ ] **Step 4: Read `apps/api/src/modules/leads/service.ts` — `getLeadDetailService` return shape**
+
+Note field names: is it `detail.lead`, `detail.customer`, `detail.vehicles`, or different? Task 14 must use the real names.
+
+- [ ] **Step 5: Read `apps/api/src/modules/leads/service.ts` — `createLeadService`, `closePurchaseService` input shapes**
+
+Note the exact Zod-derived input types: does `closePurchaseService` accept `invoiceNumber`? Does `createLeadService` take `assignToSaleId`? Task 18 and Task 23 must match.
+
+- [ ] **Step 6: Read `apps/api/src/modules/customers/repo.ts`**
+
+Check if `findByPhone(phone)` exists; if not, Task 20 adds it. Check `listLeadsForCustomer` signature.
+
+- [ ] **Step 7: Record findings in a scratch note**
+
+Write a short reference doc (can be deleted after execution) in `/tmp/telegram-bot-plan-notes.md`:
+
+```
+AuthedUser: { id, role, branchId, ... }
+Error codes: AppError.code = 'not_found' | 'bad_request' | ...
+leadsRepo.list({ status, sort, forceSaleId, page, pageSize }) → { rows, total }
+  - rows include: id, customerName, customerPhone, priority, status, ...
+  - sort keys: ...
+getLeadDetailService → { lead, customer, vehicles, activities }
+closePurchaseService input: { vehicleModelId, color, salePrice, paymentMethod, invoiceNumber, purchasedAt? }
+...
+```
+
+No commit needed for this task — it's a reading exercise only.
+
+---
+
 ## Phase 1 — DB foundation & schema changes
 
 ### Task 1: Add `telegram_sessions` schema + unique index on `users.telegramChatId`
@@ -1557,11 +1606,13 @@ const TAB_LABEL: Record<string, string> = {
 };
 const PAGE_SIZE = 5;
 
+// Default tab = 'active' to match the main-menu keyboard's `ml.tab:active:1` callback
+// (daily-use flow: sale opens menu → lands on "đang xử lý" not "cần làm").
 export async function handleMyLeads(
   chatId: string,
   user: AuthedUser,
   env: CloudflareBindings,
-  tab: string = 'need',
+  tab: string = 'active',
   page: number = 1,
 ): Promise<void> {
   const db = createDb(env.DB);
@@ -1649,7 +1700,7 @@ In `webhook.ts` `routeCommand`, add:
 ```ts
 if (text === '/mylead') {
   const { handleMyLeads } = await import('./handlers/myLeads.js');
-  await handleMyLeads(chatId, user, env, 'need', 1);
+  await handleMyLeads(chatId, user, env, 'active', 1);
   return;
 }
 ```
@@ -1909,12 +1960,23 @@ Flow:
 
 - [ ] **Step 2: Implement `handleLostStart`, `handleLostConfirm`, `handleLostSkip` + session check in `routeText`**
 
-In `leadLost.ts`:
+In `leadLost.ts` — **exported signatures (must match callers in Task 15 Step 3 dispatch):**
 ```ts
-export async function handleLostStart(chatId, user, env, leadId) { /* ask confirm */ }
-export async function handleLostConfirm(chatId, user, env, leadId) { /* set session, ask reason */ }
-export async function handleLostSkip(chatId, user, env) { /* read session, call service without note */ }
-export async function handleLostReasonText(chatId, user, env, session, text) { /* call service with note */ }
+export async function handleLostStart(
+  chatId: string, user: AuthedUser, env: CloudflareBindings, leadId: string,
+): Promise<void> { /* reply confirm prompt with [✅ Xác nhận mất] [↩ Hủy] */ }
+
+export async function handleLostConfirm(
+  chatId: string, user: AuthedUser, env: CloudflareBindings, leadId: string,
+): Promise<void> { /* upsert session lost_reason:<id>, reply "Nhập lý do (tùy chọn):" + [⏭ Bỏ qua] */ }
+
+export async function handleLostSkip(
+  chatId: string, user: AuthedUser, env: CloudflareBindings,
+): Promise<void> { /* read session, call changeStatusService(..., 'lost', null), clear session */ }
+
+export async function handleLostReasonText(
+  chatId: string, user: AuthedUser, env: CloudflareBindings, leadId: string, text: string,
+): Promise<void> { /* call changeStatusService(..., 'lost', text), clear session, refresh detail */ }
 ```
 
 Modify webhook `routeText`:
@@ -2075,13 +2137,43 @@ git commit -m "feat(telegram): edit lead info 3-step flow"
 - Create: `apps/api/src/modules/telegram/__tests__/customerSearch.test.ts`
 - Modify: `apps/api/src/modules/telegram/webhook.ts`
 
-- [ ] **Step 1: Write failing test**
+- [ ] **Step 1: Write failing tests**
 
-User bấm `[🔍 Tra khách]` → session `customer_search` → gõ phone → bot reply tóm tắt (tên, totalLeads, hasPurchased, 3 lead gần nhất).
+Cover (spec §6.8):
+- User bấm `[🔍 Tra khách]` → session `customer_search` + reply "Nhập số điện thoại:".
+- Next text with known phone → reply shows: customer name, `totalLeads`, `hasPurchased`, **3 lead gần nhất** (most recent 3, formatted `<status> — <date>`), and button `[📋 Xem lead hiện tại]` **only if** an active (non-terminal) lead exists (callback `l.det:<activeLeadId>`).
+- Next text with unknown phone → reply "Chưa có khách với số này" + (when `user.role === 'marketing'`) button `[➕ Tạo lead mới]` (callback `nl.start`).
+- Invalid phone format (not 9-11 digits) → reply format hint, session stays active.
+- `/cancel` clears session.
 
-- [ ] **Step 2-3: Implement + wire `cs.start` callback + text routing**
+- [ ] **Step 2: Implement handler**
 
-Check `customersRepo.findByPhone` exists; if not, add method. Check `customersRepo.listLeadsForCustomer` (already in `leadsService.ts`).
+Session key: `customer_search`.
+
+Required data fetches:
+- `customersRepo.findByPhone(phone)` — add method if missing (returns `CustomerRow | undefined`).
+- `customersRepo.listLeadsForCustomer(customerId)` — already exists, returns leads desc by `createdAt`. Take first 3.
+- Determine "active lead" = first row where `status NOT IN ('purchased','lost')`.
+
+- [ ] **Step 3: Wire `cs.start` callback + text routing**
+
+`routeCallback`:
+```ts
+if (parsed.action === 'cs.start') {
+  const { handleCustomerSearchStart } = await import('./handlers/customerSearch.js');
+  await handleCustomerSearchStart(chatId, user, env);
+  return;
+}
+```
+
+`routeText` (add before fallback):
+```ts
+if (session?.stateKey === 'customer_search') {
+  const { handleCustomerSearchText } = await import('./handlers/customerSearch.js');
+  await handleCustomerSearchText(chatId, user, env, text);
+  return;
+}
+```
 
 - [ ] **Step 4: Run tests**
 
