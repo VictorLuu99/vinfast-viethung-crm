@@ -4,6 +4,7 @@ import { createNotificationsRepo } from './modules/notifications/repo.js';
 import { dispatchPendingNotifications } from './modules/notifications/service.js';
 import { checkStaleLeads, checkHotLeads } from './modules/notifications/stale.js';
 import { sendDailyReports, sendWeeklyReports, sendMonthlyReports } from './modules/notifications/reports.js';
+import { createSessionRepo } from './modules/telegram/session.js';
 
 export async function handleScheduled(
   event: { cron: string; scheduledTime: number },
@@ -15,7 +16,9 @@ export async function handleScheduled(
     case '*/5 * * * *': {
       const repo = createNotificationsRepo(db);
       const r = await dispatchPendingNotifications({ repo, botToken: env.TELEGRAM_BOT_TOKEN });
-      console.log(JSON.stringify({ cron: 'dispatch', sent: r.sent, failed: r.failed }));
+      const sessionRepo = createSessionRepo(db);
+      const cleaned = await sessionRepo.cleanupExpired();
+      console.log(JSON.stringify({ cron: 'dispatch', sent: r.sent, failed: r.failed, sessionsCleaned: cleaned }));
       break;
     }
     case '*/15 * * * *': {
