@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, primaryKey, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, primaryKey, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 
 /* -------------------------------------------------------------------------
  * branches
@@ -41,6 +42,9 @@ export const users = sqliteTable(
   (t) => ({
     idxRole: index('idx_users_role').on(t.role),
     idxBranch: index('idx_users_branch').on(t.branchId),
+    uniqTgChat: uniqueIndex('uniq_users_telegram_chat_id')
+      .on(t.telegramChatId)
+      .where(sql`${t.telegramChatId} IS NOT NULL`),
   }),
 );
 
@@ -225,3 +229,22 @@ export const systemSettings = sqliteTable('system_settings', {
   value: text('value').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
+
+/* -------------------------------------------------------------------------
+ * telegram_sessions
+ * ------------------------------------------------------------------------- */
+export const telegramSessions = sqliteTable(
+  'telegram_sessions',
+  {
+    chatId: text('chat_id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id),
+    stateKey: text('state_key').notNull(),
+    stateData: text('state_data').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => ({
+    idxExpires: index('idx_tg_sessions_expires').on(t.expiresAt),
+  }),
+);

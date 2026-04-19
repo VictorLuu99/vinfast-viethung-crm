@@ -13,6 +13,7 @@ export {
   leadPurchases,
   notificationLog,
   systemSettings,
+  telegramSessions,
 } from './schema.js';
 
 import {
@@ -21,6 +22,7 @@ import {
   leads as leadsTable,
   customers as customersTable,
   vehicleModels as vehicleModelsTable,
+  telegramSessions as telegramSessionsTable,
 } from './schema.js';
 
 export type BranchRow = typeof branchesTable.$inferSelect;
@@ -33,3 +35,5 @@ export type CustomerRow = typeof customersTable.$inferSelect;
 export type CustomerInsert = typeof customersTable.$inferInsert;
 export type VehicleModelRow = typeof vehicleModelsTable.$inferSelect;
 export type VehicleModelInsert = typeof vehicleModelsTable.$inferInsert;
+export type TelegramSessionRow = typeof telegramSessionsTable.$inferSelect;
+export type TelegramSessionInsert = typeof telegramSessionsTable.$inferInsert;
