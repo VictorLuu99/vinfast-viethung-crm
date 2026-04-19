@@ -8,8 +8,8 @@ import { createCustomersRepo } from '../../customers/repo.js';
 import { createUsersRepo } from '../../users/repo.js';
 import { getLeadDetailService } from '../../leads/service.js';
 import { leadDetailKeyboard } from '../keyboards.js';
-import { vehicleModels } from '@crm/db';
-import { inArray } from 'drizzle-orm';
+import { vehicleModels, leadSources } from '@crm/db';
+import { eq, inArray } from 'drizzle-orm';
 
 export async function handleLeadDetail(
   chatId: string,
@@ -40,11 +40,22 @@ export async function handleLeadDetail(
       vehicleNames = models.map((m) => m.name);
     }
 
+    // Resolve sourceId → source name
+    let sourceName: string | null = null;
+    if (detail.lead.sourceId) {
+      const src = await db
+        .select({ name: leadSources.name })
+        .from(leadSources)
+        .where(eq(leadSources.id, detail.lead.sourceId))
+        .limit(1);
+      sourceName = src[0]?.name ?? null;
+    }
+
     const info: FullLeadInfo = {
       customerName: detail.customer?.fullName ?? 'Chưa có tên',
       customerPhone: detail.customer?.phone ?? '',
       customerArea: detail.customer?.area ?? null,
-      sourceId: detail.lead.sourceId,
+      sourceName,
       priority: detail.lead.priority,
       vehicleNames,
       status: detail.lead.status,

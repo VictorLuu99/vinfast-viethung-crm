@@ -1,5 +1,5 @@
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { leads, users, branches, customers } from '@crm/db';
+import { leads, users, branches, customers, leadSources } from '@crm/db';
 import type { AppDb } from '../../lib/db.js';
 import { createNotificationsRepo } from './repo.js';
 import { DAY_MS } from '../../lib/time.js';
@@ -21,11 +21,16 @@ const HOT_EXCLUDED_STATUSES = ['purchased', 'lost', 'closing', 'deposit', 'insta
 
 async function buildLeadInfo(db: AppDb, lead: typeof leads.$inferSelect): Promise<LeadInfo> {
   const customer = await db.query.customers.findFirst({ where: eq(customers.id, lead.customerId) });
+  let sourceName: string | null = null;
+  if (lead.sourceId) {
+    const src = await db.query.leadSources.findFirst({ where: eq(leadSources.id, lead.sourceId) });
+    sourceName = src?.name ?? null;
+  }
   return {
     customerName: customer?.fullName ?? 'Chưa có tên',
     customerPhone: customer?.phone ?? '',
     customerArea: customer?.area ?? null,
-    sourceId: lead.sourceId,
+    sourceName,
     priority: lead.priority,
     vehicleNames: [],
   };

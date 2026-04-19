@@ -54,8 +54,8 @@ describe('sendTelegramMessage', () => {
     };
     await sendTelegramMessage('123', 'hi', 'token', { replyMarkup: keyboard });
 
-    const call = (globalThis.fetch as any).mock.calls[0];
-    const body = JSON.parse(call[1].body);
+    const call = vi.mocked(globalThis.fetch).mock.calls[0]!;
+    const body = JSON.parse(call[1]!.body as string);
     expect(body.reply_markup).toEqual(keyboard);
   });
 });
@@ -64,13 +64,13 @@ describe('answerCallbackQuery', () => {
   beforeEach(() => { vi.stubGlobal('fetch', vi.fn()); });
 
   it('POSTs to answerCallbackQuery with callback_query_id', async () => {
-    (globalThis.fetch as any).mockResolvedValue(
+    vi.mocked(globalThis.fetch).mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), { status: 200 }),
     );
     await answerCallbackQuery('cbq_123', 'tok', 'Đã nhận');
-    const [url, init] = (globalThis.fetch as any).mock.calls[0];
+    const [url, init] = vi.mocked(globalThis.fetch).mock.calls[0]!;
     expect(url).toContain('/bot tok/answerCallbackQuery'.replace(' ', ''));
-    const body = JSON.parse(init.body);
+    const body = JSON.parse(init!.body as string);
     expect(body.callback_query_id).toBe('cbq_123');
     expect(body.text).toBe('Đã nhận');
   });

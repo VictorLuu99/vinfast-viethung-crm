@@ -1,7 +1,7 @@
 import type { AppDb } from '../../lib/db.js';
 import type { LeadRow } from '@crm/db';
 import { createNotificationsRepo } from '../notifications/repo.js';
-import { users, branches, customers, leads, leadPurchases, vehicleModels, systemSettings } from '@crm/db';
+import { users, branches, customers, leads, leadPurchases, vehicleModels, leadSources, systemSettings } from '@crm/db';
 import { eq, and, sql } from 'drizzle-orm';
 import {
   formatLeadAssigned,
@@ -22,11 +22,16 @@ export interface LeadEventContext {
 
 async function buildLeadInfo(db: AppDb, lead: LeadRow): Promise<LeadInfo> {
   const customer = await db.query.customers.findFirst({ where: eq(customers.id, lead.customerId) });
+  let sourceName: string | null = null;
+  if (lead.sourceId) {
+    const src = await db.query.leadSources.findFirst({ where: eq(leadSources.id, lead.sourceId) });
+    sourceName = src?.name ?? null;
+  }
   return {
     customerName: customer?.fullName ?? 'Chưa có tên',
     customerPhone: customer?.phone ?? '',
     customerArea: customer?.area ?? null,
-    sourceId: lead.sourceId,
+    sourceName,
     priority: lead.priority,
     vehicleNames: [],
   };

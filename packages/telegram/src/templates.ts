@@ -2,7 +2,7 @@ export interface LeadInfo {
   customerName: string;
   customerPhone: string;
   customerArea: string | null;
-  sourceId: string | null;
+  sourceName: string | null;
   priority: string;
   vehicleNames: string[];
 }
@@ -17,7 +17,7 @@ const PRIORITY_LABEL: Record<string, string> = { hot: 'Nóng', warm: 'Ấm', col
 function leadBlock(lead: LeadInfo, appUrl?: string, leadId?: string): string {
   const lines = [`👤 ${lead.customerName}`, `📱 ${lead.customerPhone}`];
   if (lead.customerArea) lines.push(`📍 ${lead.customerArea}`);
-  if (lead.sourceId) lines.push(`🏷 Nguồn: ${lead.sourceId}`);
+  if (lead.sourceName) lines.push(`🏷 Nguồn: ${lead.sourceName}`);
   if (lead.vehicleNames.length > 0) lines.push(`🏍 Quan tâm: ${lead.vehicleNames.join(', ')}`);
   lines.push(`${PRIORITY_EMOJI[lead.priority] ?? '🟡'} Ưu tiên: ${PRIORITY_LABEL[lead.priority] ?? lead.priority}`);
   if (appUrl && leadId) lines.push(`\n👉 <a href="${appUrl}/leads?open=${leadId}">Mở trong app</a>`);
@@ -249,7 +249,7 @@ export function formatLeadDetail(info: FullLeadInfo): string {
   lines.push(
     `${PRIORITY_EMOJI[info.priority] ?? '🟡'} ${PRIORITY_LABEL[info.priority] ?? info.priority} | ${STATUS_LABEL[info.status] ?? info.status}`,
   );
-  if (info.sourceId) lines.push(`🏷 Nguồn: ${info.sourceId}`);
+  if (info.sourceName) lines.push(`🏷 Nguồn: ${info.sourceName}`);
   if (info.saleNote) lines.push(`💬 Ghi chú: ${info.saleNote}`);
   lines.push(`⏰ Update cuối: ${formatRelativeTime(info.lastStatusAt)}`);
   return lines.join('\n');

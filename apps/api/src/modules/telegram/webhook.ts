@@ -147,8 +147,13 @@ async function routeCommand(
 ): Promise<void> {
   const botToken = env.TELEGRAM_BOT_TOKEN;
   const appUrl = env.APP_URL;
-  if (text === '/menu' || text === '/help') {
+  if (text === '/menu') {
     await handleMenu(chatId, user, botToken, appUrl);
+    return;
+  }
+  if (text === '/help') {
+    const { handleHelp } = await import('./handlers/help.js');
+    await handleHelp(chatId, user, env);
     return;
   }
   if (text === '/mylead') {
