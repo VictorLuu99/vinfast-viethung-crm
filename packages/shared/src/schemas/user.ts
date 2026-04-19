@@ -31,6 +31,7 @@ export const createUserInputSchema = z
     role: roleSchema,
     branchId: idSchema.nullable(),
     phone: z.string().nullable().optional(),
+    telegramChatId: z.string().regex(/^\d{6,15}$/).nullable().optional(),
   })
   .refine(
     (v) =>
@@ -39,7 +40,11 @@ export const createUserInputSchema = z
       message:
         'super_admin and marketing must have null branchId; admin and sale must have a branchId',
     },
-  );
+  )
+  .refine((v) => (v.role === 'sale' || v.role === 'marketing' ? !!v.telegramChatId : true), {
+    message: 'Telegram Chat ID bắt buộc với vai trò sale và marketing',
+    path: ['telegramChatId'],
+  });
 export type CreateUserInput = z.infer<typeof createUserInputSchema>;
 
 export const updateUserInputSchema = z.object({
@@ -49,6 +54,7 @@ export const updateUserInputSchema = z.object({
   branchId: idSchema.nullable().optional(),
   active: z.boolean().optional(),
   isShow: z.boolean().optional(),
+  telegramChatId: z.string().regex(/^\d{6,15}$/).nullable().optional(),
 });
 
 export const resetPasswordInputSchema = z.object({

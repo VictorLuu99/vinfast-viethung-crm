@@ -14,6 +14,7 @@ describe('users', () => {
         displayName: 'MKT New',
         role: 'marketing',
         branchId: null,
+        telegramChatId: '123456789',
       }),
     });
     expect(res.status).toBe(201);
@@ -33,6 +34,7 @@ describe('users', () => {
         displayName: 'Sale New - CS1',
         role: 'sale',
         branchId: 'cs1',
+        telegramChatId: '123456789',
       }),
     });
     expect(res.status).toBe(201);
@@ -50,6 +52,7 @@ describe('users', () => {
         displayName: 'Sale New - CS2',
         role: 'sale',
         branchId: 'cs2',
+        telegramChatId: '123456789',
       }),
     });
     expect(res.status).toBe(403);
@@ -67,6 +70,7 @@ describe('users', () => {
         displayName: 'Sneaky',
         role: 'marketing',
         branchId: null,
+        telegramChatId: '123456789',
       }),
     });
     expect(res.status).toBe(403);
@@ -84,6 +88,7 @@ describe('users', () => {
         displayName: 'Dup',
         role: 'sale',
         branchId: 'cs1',
+        telegramChatId: '123456789',
       }),
     });
     expect(res.status).toBe(409);

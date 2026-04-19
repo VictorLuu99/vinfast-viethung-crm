@@ -32,7 +32,7 @@ export async function createUserService(
     displayName: input.displayName,
     role: input.role,
     branchId: input.branchId,
-    telegramChatId: null,
+    telegramChatId: input.telegramChatId ?? null,
     telegramUsername: null,
     phone: input.phone ?? null,
     active: true,
