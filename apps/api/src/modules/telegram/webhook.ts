@@ -236,6 +236,13 @@ async function routeCallback(
     await handleChangePriority(chatId, user, env, leadId, prio as 'hot' | 'warm' | 'cold');
     return;
   }
+  if (parsed.action === 'l.note') {
+    const leadId = parsed.args[0];
+    if (!leadId) return;
+    const { handleAddNoteStart } = await import('./handlers/addNote.js');
+    await handleAddNoteStart(chatId, user, env, leadId);
+    return;
+  }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
 }
 
@@ -249,6 +256,12 @@ async function routeText(
   const db = createDb(env.DB);
   const { createSessionRepo } = await import('./session.js');
   const session = await createSessionRepo(db).get(chatId);
+  if (session?.stateKey.startsWith('add_note:')) {
+    const leadId = session.stateKey.slice('add_note:'.length);
+    const { handleAddNoteText } = await import('./handlers/addNote.js');
+    await handleAddNoteText(chatId, user, env, leadId, text);
+    return;
+  }
   if (session?.stateKey.startsWith('lost_reason:')) {
     const leadId = session.stateKey.slice('lost_reason:'.length);
     const { handleLostReasonText } = await import('./handlers/leadLost.js');
