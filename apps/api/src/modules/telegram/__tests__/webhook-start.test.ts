@@ -1,7 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 
 describe('POST /api/v1/telegram/webhook — /start', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    __resetWebhookDedup();
+  });
+
   it('replies with chat id for /start', async () => {
     const { app, env } = await setupTestApp();
     const fetchSpy = vi.fn().mockResolvedValue(

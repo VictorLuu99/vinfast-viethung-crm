@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 import { createLeadsRepo } from '../../leads/repo.js';
@@ -75,7 +76,10 @@ function sendMessageBodies(fetchSpy: any): any[] {
 }
 
 describe('edit-lead-info 3-step flow', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    __resetWebhookDedup();
+  });
 
   it('l.edit:<id> creates edit_info session at step 1 and prompts for name', async () => {
     const { app, env, seeds } = await setupTestApp();

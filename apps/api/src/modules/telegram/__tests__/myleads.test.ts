@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 
@@ -15,7 +16,10 @@ function postWebhook(app: any, env: any, body: any) {
 }
 
 describe('/mylead flow', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    __resetWebhookDedup();
+  });
 
   it('sends tab selector + home/back buttons for /mylead command', async () => {
     const { app, env, seeds } = await setupTestApp();

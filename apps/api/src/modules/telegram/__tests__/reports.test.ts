@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 import { createLeadsRepo } from '../../leads/repo.js';
@@ -67,7 +68,10 @@ async function insertPurchasedLead(
 }
 
 describe('Telegram report handlers', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    __resetWebhookDedup();
+  });
 
   it('/report command sends personal report for current month', async () => {
     const { app, env, seeds } = await setupTestApp();

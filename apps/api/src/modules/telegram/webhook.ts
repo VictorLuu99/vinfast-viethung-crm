@@ -26,6 +26,14 @@ interface TelegramUpdate {
 const seenUpdateIds = new Set<number>();
 const DEDUP_CAPACITY = 100;
 
+/**
+ * Reset in-memory update_id dedup. ONLY for test isolation — not for production use.
+ * In production, duplicates across Workers isolate boundaries are tolerated per spec §8.1.
+ */
+export function __resetWebhookDedup(): void {
+  seenUpdateIds.clear();
+}
+
 function markSeen(updateId: number): boolean {
   if (seenUpdateIds.has(updateId)) return false;
   if (seenUpdateIds.size >= DEDUP_CAPACITY) {

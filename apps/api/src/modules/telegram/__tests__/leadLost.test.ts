@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 import { createLeadsRepo } from '../../leads/repo.js';
@@ -66,7 +67,10 @@ function allSendMessageTexts(fetchSpy: any): string[] {
 }
 
 describe('mark-lost flow (l.lost / ll.confirm / ll.cancel / lr.skip + text reason + /cancel)', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    __resetWebhookDedup();
+  });
 
   it('l.lost sends confirm prompt with ll.confirm and ll.cancel buttons', async () => {
     const { app, env, seeds } = await setupTestApp();

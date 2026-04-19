@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 import { createLeadsRepo } from '../../leads/repo.js';
@@ -99,7 +100,10 @@ function allSendMessageBodies(fetchSpy: any): any[] {
 }
 
 describe('customer search flow (cs.start / customer_search session / cs.cancel)', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    __resetWebhookDedup();
+  });
 
   it('cs.start callback creates customer_search session + sends prompt with cancel button', async () => {
     const { app, env, seeds } = await setupTestApp();

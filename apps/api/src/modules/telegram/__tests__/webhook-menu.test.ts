@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupTestApp } from '../../../__tests__/helpers/testApp.js';
+import { __resetWebhookDedup } from '../webhook.js';
 import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 
@@ -17,6 +18,7 @@ function postWebhook(app: any, env: any, body: any) {
 describe('POST /api/v1/telegram/webhook — /menu', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    __resetWebhookDedup();
   });
 
   it('sale sees lead + report buttons', async () => {
