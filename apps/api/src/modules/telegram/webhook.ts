@@ -243,6 +243,18 @@ async function routeCallback(
     await handleAddNoteStart(chatId, user, env, leadId);
     return;
   }
+  if (parsed.action === 'l.close') {
+    const leadId = parsed.args[0];
+    if (!leadId) return;
+    const { handleCloseStart } = await import('./handlers/closePurchase.js');
+    await handleCloseStart(chatId, user, env, leadId);
+    return;
+  }
+  if (parsed.action.startsWith('cp.')) {
+    const { handleCloseCallback } = await import('./handlers/closePurchase.js');
+    await handleCloseCallback(chatId, user, env, parsed.action, parsed.args);
+    return;
+  }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
 }
 
@@ -268,6 +280,10 @@ async function routeText(
     await handleLostReasonText(chatId, user, env, leadId, text);
     return;
   }
-  // Future session types (add_note, close_purchase, etc.) will chain here in later tasks.
+  if (session?.stateKey.startsWith('close_purchase:')) {
+    const { handleCloseText } = await import('./handlers/closePurchase.js');
+    await handleCloseText(chatId, user, env, session as any, text);
+    return;
+  }
   await sendTelegramMessage(chatId, 'Mình không hiểu. Bấm /menu để xem các thao tác.', botToken);
 }
