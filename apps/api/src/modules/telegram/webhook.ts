@@ -159,6 +159,11 @@ async function routeCommand(
     await sendTelegramMessage(chatId, '↩ Đã hủy thao tác đang làm dở.', botToken);
     return;
   }
+  if (text === '/newlead') {
+    const { handleNewLeadStart } = await import('./handlers/newLead.js');
+    await handleNewLeadStart(chatId, user, env);
+    return;
+  }
   await sendTelegramMessage(
     chatId,
     'Mình không hiểu lệnh này. Bấm /menu để xem các thao tác nhé.',
@@ -272,6 +277,16 @@ async function routeCallback(
     await handleEditCallback(chatId, user, env, parsed.action, parsed.args);
     return;
   }
+  if (parsed.action === 'nl.start') {
+    const { handleNewLeadStart } = await import('./handlers/newLead.js');
+    await handleNewLeadStart(chatId, user, env);
+    return;
+  }
+  if (parsed.action.startsWith('nl.')) {
+    const { handleNewLeadCallback } = await import('./handlers/newLead.js');
+    await handleNewLeadCallback(chatId, user, env, parsed.action, parsed.args);
+    return;
+  }
   if (parsed.action === 'cs.start') {
     const { handleCustomerSearchStart } = await import('./handlers/customerSearch.js');
     await handleCustomerSearchStart(chatId, user, env);
@@ -338,6 +353,11 @@ async function routeText(
   if (session?.stateKey === 'customer_search') {
     const { handleCustomerSearchText } = await import('./handlers/customerSearch.js');
     await handleCustomerSearchText(chatId, user, env, text);
+    return;
+  }
+  if (session?.stateKey === 'create_lead') {
+    const { handleNewLeadText } = await import('./handlers/newLead.js');
+    await handleNewLeadText(chatId, user, env, session as any, text);
     return;
   }
   await sendTelegramMessage(chatId, 'Mình không hiểu. Bấm /menu để xem các thao tác.', botToken);
