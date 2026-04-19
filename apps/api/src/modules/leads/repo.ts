@@ -7,6 +7,7 @@ import {
   lte,
   desc,
   asc,
+  inArray,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -125,6 +126,43 @@ export function createLeadsRepo(db: AppDb) {
         .from(leads)
         .innerJoin(customers, eq(leads.customerId, customers.id))
         .where(clauses.length ? and(...clauses) : undefined);
+      const total = Number(countResult[0]?.c ?? 0);
+
+      return { rows, total };
+    },
+
+    async listByStatusesForSale(params: {
+      saleId: string;
+      statuses: string[];
+      page: number;
+      pageSize: number;
+    }): Promise<{ rows: Array<{ lead: LeadRow; customer: typeof customers.$inferSelect }>; total: number }> {
+      const whereClause =
+        params.statuses.length > 0
+          ? and(
+              eq(leads.assignedSaleId, params.saleId),
+              inArray(leads.status, params.statuses),
+            )
+          : eq(leads.assignedSaleId, params.saleId);
+
+      const offset = (params.page - 1) * params.pageSize;
+
+      const priorityOrder = sql`CASE ${leads.priority} WHEN 'hot' THEN 0 WHEN 'warm' THEN 1 ELSE 2 END`;
+
+      const rows = await db
+        .select({ lead: leads, customer: customers })
+        .from(leads)
+        .innerJoin(customers, eq(leads.customerId, customers.id))
+        .where(whereClause)
+        .orderBy(priorityOrder, desc(leads.lastStatusAt))
+        .limit(params.pageSize)
+        .offset(offset);
+
+      const countResult = await db
+        .select({ c: sql<number>`COUNT(*)` })
+        .from(leads)
+        .innerJoin(customers, eq(leads.customerId, customers.id))
+        .where(whereClause);
       const total = Number(countResult[0]?.c ?? 0);
 
       return { rows, total };

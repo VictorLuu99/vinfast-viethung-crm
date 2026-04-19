@@ -143,6 +143,11 @@ async function routeCommand(
     await handleMenu(chatId, user, botToken, appUrl);
     return;
   }
+  if (text === '/mylead') {
+    const { handleMyLeads } = await import('./handlers/myLeads.js');
+    await handleMyLeads(chatId, user, env, 'active', 1);
+    return;
+  }
   await sendTelegramMessage(
     chatId,
     'Mình không hiểu lệnh này. Bấm /menu để xem các thao tác nhé.',
@@ -160,6 +165,12 @@ async function routeCallback(
   const appUrl = env.APP_URL;
   if (parsed.action === 'menu') {
     await handleMenu(chatId, user, botToken, appUrl);
+    return;
+  }
+  if (parsed.action === 'ml.tab') {
+    const [tab, pageStr] = parsed.args;
+    const { handleMyLeads } = await import('./handlers/myLeads.js');
+    await handleMyLeads(chatId, user, env, tab ?? 'active', Number(pageStr) || 1);
     return;
   }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
