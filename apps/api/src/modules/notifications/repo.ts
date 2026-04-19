@@ -2,6 +2,7 @@ import { and, eq, lt, lte, sql } from 'drizzle-orm';
 import { notificationLog } from '@crm/db';
 import type { AppDb } from '../../lib/db.js';
 import { newId } from '@crm/shared/utils/ulid';
+import type { TelegramInlineKeyboard } from '@crm/telegram/client';
 
 export interface InsertNotification {
   type: string;
@@ -12,6 +13,8 @@ export interface InsertNotification {
   /** Telegram Forum topic thread ID. Null/undefined = General topic or DM. */
   targetThreadId?: number | null;
   scheduledAt?: number;
+  /** Optional Telegram inline keyboard. Will be JSON-serialised into the row. */
+  replyMarkup?: TelegramInlineKeyboard;
 }
 
 export function createNotificationsRepo(db: AppDb) {
@@ -26,6 +29,7 @@ export function createNotificationsRepo(db: AppDb) {
         targetUserId: noti.targetUserId ?? null,
         relatedLeadId: noti.relatedLeadId ?? null,
         payload: noti.payload,
+        replyMarkup: noti.replyMarkup ? JSON.stringify(noti.replyMarkup) : null,
         targetThreadId: noti.targetThreadId ?? null,
         status: 'pending',
         attempts: 0,

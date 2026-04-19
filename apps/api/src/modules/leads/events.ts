@@ -5,10 +5,12 @@ import { users, branches, customers, leads, leadPurchases, vehicleModels, system
 import { eq, and, sql } from 'drizzle-orm';
 import {
   formatLeadAssigned,
+  formatLeadAssignedGroup,
   formatPurchaseCelebration,
   type LeadInfo,
   type SaleInfo,
 } from '@crm/telegram/templates';
+import { leadAssignedDmKeyboard } from '../telegram/keyboards.js';
 
 export interface LeadEventContext {
   db: AppDb;
@@ -34,20 +36,39 @@ export async function emitLeadAssigned(
   assignedToUserId: string,
 ): Promise<void> {
   const sale = await ctx.db.query.users.findFirst({ where: eq(users.id, assignedToUserId) });
-  if (!sale?.telegramChatId) return;
+  if (!sale) return;
 
   const leadInfo = await buildLeadInfo(ctx.db, lead);
   const saleInfo: SaleInfo = { displayName: sale.displayName };
-  const text = formatLeadAssigned(saleInfo, leadInfo, ctx.appUrl, lead.id);
-
   const repo = createNotificationsRepo(ctx.db);
-  await repo.insert({
-    type: 'lead_assigned',
-    targetChatId: sale.telegramChatId,
-    targetUserId: assignedToUserId,
-    relatedLeadId: lead.id,
-    payload: text,
-  });
+
+  // DM to the assigned sale with action buttons for quick accept / status / note flows.
+  if (sale.telegramChatId) {
+    const dmText = formatLeadAssigned(saleInfo, leadInfo, ctx.appUrl, lead.id);
+    await repo.insert({
+      type: 'lead_assigned',
+      targetChatId: sale.telegramChatId,
+      targetUserId: assignedToUserId,
+      relatedLeadId: lead.id,
+      payload: dmText,
+      replyMarkup: leadAssignedDmKeyboard(lead.id),
+    });
+  }
+
+  // Branch group (if wired up) — short text, no inline keyboard (plain broadcast).
+  if (lead.branchId) {
+    const branch = await ctx.db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
+    if (branch?.telegramGroupId) {
+      const groupText = formatLeadAssignedGroup(saleInfo, leadInfo);
+      await repo.insert({
+        type: 'lead_assigned_group',
+        targetChatId: branch.telegramGroupId,
+        targetThreadId: branch.telegramTopicId,
+        relatedLeadId: lead.id,
+        payload: groupText,
+      });
+    }
+  }
 }
 
 export async function emitLeadPurchased(ctx: LeadEventContext, lead: LeadRow): Promise<void> {

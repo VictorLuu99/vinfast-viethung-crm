@@ -1,4 +1,4 @@
-import { sendTelegramMessage } from '@crm/telegram/client';
+import { sendTelegramMessage, type TelegramInlineKeyboard } from '@crm/telegram/client';
 import type { NotificationsRepo } from './repo.js';
 
 export interface DispatchDeps {
@@ -15,7 +15,19 @@ export async function dispatchPendingNotifications(deps: DispatchDeps): Promise<
   let failed = 0;
 
   for (const noti of pending) {
-    const result = await sendTelegramMessage(noti.targetChatId, noti.payload, deps.botToken, noti.targetThreadId);
+    let replyMarkup: TelegramInlineKeyboard | undefined;
+    if (noti.replyMarkup) {
+      try {
+        replyMarkup = JSON.parse(noti.replyMarkup) as TelegramInlineKeyboard;
+      } catch {
+        // Malformed stored keyboard — drop it rather than fail the whole message.
+        replyMarkup = undefined;
+      }
+    }
+    const result = await sendTelegramMessage(noti.targetChatId, noti.payload, deps.botToken, {
+      messageThreadId: noti.targetThreadId,
+      replyMarkup,
+    });
     if (result.ok) {
       await deps.repo.markSent(noti.id);
       sent++;

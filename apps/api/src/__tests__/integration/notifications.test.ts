@@ -67,6 +67,52 @@ describe('notifications', () => {
     expect(row?.attempts).toBe(3);
   });
 
+  it('dispatches with replyMarkup parsed from DB and passed via options', async () => {
+    const { env } = await setupTestApp();
+    const db = createDb(env.DB);
+    const repo = createNotificationsRepo(db);
+    const keyboard = {
+      inline_keyboard: [[{ text: 'Accept', callback_data: 'l.acc:abc' }]],
+    };
+    await repo.insert({
+      type: 'lead_assigned',
+      targetChatId: '12345',
+      payload: 'Hello with buttons',
+      replyMarkup: keyboard,
+    });
+
+    (sendTelegramMessage as any).mockClear();
+    (sendTelegramMessage as any).mockResolvedValue({ ok: true });
+    const result = await dispatchPendingNotifications({ repo, botToken: 'test-token' });
+    expect(result.sent).toBe(1);
+
+    expect((sendTelegramMessage as any).mock.calls.length).toBe(1);
+    const [chatId, payload, token, opts] = (sendTelegramMessage as any).mock.calls[0];
+    expect(chatId).toBe('12345');
+    expect(payload).toBe('Hello with buttons');
+    expect(token).toBe('test-token');
+    expect(opts).toBeDefined();
+    expect(opts.replyMarkup).toEqual(keyboard);
+  });
+
+  it('dispatches without replyMarkup when column is null', async () => {
+    const { env } = await setupTestApp();
+    const db = createDb(env.DB);
+    const repo = createNotificationsRepo(db);
+    await repo.insert({
+      type: 'lead_assigned_group',
+      targetChatId: '-100999',
+      payload: 'plain group broadcast',
+    });
+
+    (sendTelegramMessage as any).mockClear();
+    (sendTelegramMessage as any).mockResolvedValue({ ok: true });
+    await dispatchPendingNotifications({ repo, botToken: 'test-token' });
+
+    const [, , , opts] = (sendTelegramMessage as any).mock.calls[0];
+    expect(opts.replyMarkup).toBeUndefined();
+  });
+
   it('dedup: existsRecent returns true within window', async () => {
     const { env, seeds } = await setupTestApp();
     const db = createDb(env.DB);

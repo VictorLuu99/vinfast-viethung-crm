@@ -206,6 +206,8 @@ export const notificationLog = sqliteTable(
     targetUserId: text('target_user_id').references(() => users.id),
     relatedLeadId: text('related_lead_id').references(() => leads.id),
     payload: text('payload').notNull(),
+    /** Optional Telegram inline keyboard payload, JSON-encoded TelegramInlineKeyboard. Null = no keyboard. */
+    replyMarkup: text('reply_markup'),
     /** Telegram Forum topic thread ID. Null = General topic or DM. */
     targetThreadId: integer('target_thread_id'),
     status: text('status').notNull().default('pending'),

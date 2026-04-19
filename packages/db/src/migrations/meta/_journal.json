@@ -29,6 +29,13 @@
       "when": 1776618175627,
       "tag": "0003_cloudy_flatman",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1776624267699,
+      "tag": "0004_majestic_stardust",
+      "breakpoints": true
     }
   ]
 }
