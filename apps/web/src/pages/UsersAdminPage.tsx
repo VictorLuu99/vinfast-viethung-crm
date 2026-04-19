@@ -17,8 +17,13 @@ interface UserRow {
   displayName: string;
   role: string;
   branchId: string | null;
+  telegramChatId: string | null;
   active: boolean;
   mustChangePassword: boolean;
+}
+
+function isMissingTelegram(u: Pick<UserRow, 'role' | 'telegramChatId'>) {
+  return (u.role === 'sale' || u.role === 'marketing') && !u.telegramChatId;
 }
 
 function useBranches() {
@@ -50,9 +55,12 @@ function UserMobileCard({
           {u.active ? 'Hoạt động' : 'Tắt'}
         </Badge>
       </div>
-      <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <Badge variant="outline" className="text-xs">{u.role}</Badge>
         <span>{u.branchId?.toUpperCase() ?? '—'}</span>
+        {isMissingTelegram(u) && (
+          <Badge variant="warning" className="text-xs">⚠ Chưa có Telegram</Badge>
+        )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={onToggleActive}>
@@ -89,8 +97,19 @@ export function UsersAdminPage() {
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<string>('sale');
   const [branchId, setBranchId] = useState<string>('');
+  const [telegramChatId, setTelegramChatId] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  const telegramRequired = role === 'sale' || role === 'marketing';
+  const telegramChatIdTrim = telegramChatId.trim();
+  const telegramChatIdValid =
+    telegramChatIdTrim === '' ? !telegramRequired : /^\d{6,15}$/.test(telegramChatIdTrim);
+  const telegramError = !telegramChatIdValid
+    ? telegramRequired && telegramChatIdTrim === ''
+      ? 'Telegram Chat ID bắt buộc với vai trò sale và marketing'
+      : 'Chat ID phải là số từ 6 đến 15 chữ số'
+    : null;
 
   const createMut = useMutation({
     mutationFn: (data: any) => api.post('/users', data),
@@ -125,6 +144,7 @@ export function UsersAdminPage() {
     setDisplayName('');
     setRole('sale');
     setBranchId('');
+    setTelegramChatId('');
     setError(null);
     setShowPassword(false);
   }
@@ -139,6 +159,7 @@ export function UsersAdminPage() {
         displayName: displayName || `${fullName}${branchId ? ` - ${branchId.toUpperCase()}` : ''}`,
         role,
         branchId: role === 'super_admin' || role === 'marketing' ? null : branchId || null,
+        telegramChatId: telegramChatIdTrim || null,
       });
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
@@ -210,8 +231,40 @@ export function UsersAdminPage() {
                   </select>
                 </div>
               )}
+              <div>
+                <Label>
+                  Telegram Chat ID{telegramRequired && <span className="text-destructive"> *</span>}
+                </Label>
+                <Input
+                  value={telegramChatId}
+                  onChange={(e) => setTelegramChatId(e.target.value)}
+                  placeholder="vd: 123456789"
+                  inputMode="numeric"
+                />
+                <div className="mt-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+                  <p className="font-medium">ℹ️ Cách lấy Chat ID:</p>
+                  <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                    <li>Nhân viên mở Telegram, tìm bot hoặc link t.me/[tên bot]</li>
+                    <li>Bấm &quot;Start&quot; (hoặc gõ /start)</li>
+                    <li>Bot reply số Chat ID — copy và dán vào ô này</li>
+                  </ol>
+                </div>
+                {telegramError && (
+                  <p className="mt-1 text-sm text-destructive">{telegramError}</p>
+                )}
+              </div>
               {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button onClick={handleCreate} disabled={!username || !password || !fullName || createMut.isPending} className="w-full">
+              <Button
+                onClick={handleCreate}
+                disabled={
+                  !username ||
+                  !password ||
+                  !fullName ||
+                  !telegramChatIdValid ||
+                  createMut.isPending
+                }
+                className="w-full"
+              >
                 {createMut.isPending ? 'Đang tạo...' : 'Tạo nhân sự'}
               </Button>
             </div>
@@ -252,7 +305,14 @@ export function UsersAdminPage() {
               <tr key={u.id} className="border-t transition-colors hover:bg-muted/30">
                 <td className="px-4 py-3 font-mono">{u.username}</td>
                 <td className="px-4 py-3">{u.fullName}</td>
-                <td className="px-4 py-3"><Badge variant="outline">{u.role}</Badge></td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Badge variant="outline">{u.role}</Badge>
+                    {isMissingTelegram(u) && (
+                      <Badge variant="warning" className="text-xs">⚠ Chưa có Telegram</Badge>
+                    )}
+                  </div>
+                </td>
                 <td className="px-4 py-3">{u.branchId?.toUpperCase() ?? '—'}</td>
                 <td className="px-4 py-3">
                   <Badge variant={u.active ? 'success' : 'secondary'}>{u.active ? 'Hoạt động' : 'Tắt'}</Badge>
