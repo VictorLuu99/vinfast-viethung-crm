@@ -95,7 +95,7 @@ export function leadDetailKeyboard(
     rows.push([{ text: '✅ Tiếp nhận', callback_data: encodeCallback('l.acc', [leadId]) }]);
   }
   rows.push(...statusKeyboard(leadId, currentStatus).inline_keyboard);
-  rows.push(priorityKeyboard(leadId).inline_keyboard[0]);
+  rows.push(priorityKeyboard(leadId).inline_keyboard[0]!);
   rows.push([
     { text: '📝 Thêm ghi chú', callback_data: encodeCallback('l.note', [leadId]) },
     { text: '✏ Sửa thông tin', callback_data: encodeCallback('l.edit', [leadId]) },

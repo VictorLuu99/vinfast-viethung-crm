@@ -24,7 +24,7 @@ describe('mainMenuKeyboard', () => {
   });
   it('admin gets URL button only', () => {
     const kb = mainMenuKeyboard('admin', 'https://crm.example');
-    expect(kb.inline_keyboard[0][0].url).toBe('https://crm.example');
+    expect(kb.inline_keyboard[0]![0]!.url).toBe('https://crm.example');
   });
 });
 
@@ -52,7 +52,7 @@ describe('statusKeyboard', () => {
 describe('confirmKeyboard', () => {
   it('contains yes + no with provided callbacks', () => {
     const kb = confirmKeyboard('yes.cb', 'no.cb');
-    expect(kb.inline_keyboard[0][0].callback_data).toBe('yes.cb');
-    expect(kb.inline_keyboard[0][1].callback_data).toBe('no.cb');
+    expect(kb.inline_keyboard[0]![0]!.callback_data).toBe('yes.cb');
+    expect(kb.inline_keyboard[0]![1]!.callback_data).toBe('no.cb');
   });
 });
