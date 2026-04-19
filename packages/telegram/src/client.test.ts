@@ -9,6 +9,7 @@ describe('sendTelegramMessage', () => {
     mockFetch.mockReset();
   });
 
+
   it('sends message and returns success', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -41,5 +42,20 @@ describe('sendTelegramMessage', () => {
     const result = await sendTelegramMessage('123', 'hello', 'bot-token');
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Network timeout');
+  });
+
+  it('includes reply_markup when keyboard provided', async () => {
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+
+    const keyboard = {
+      inline_keyboard: [[{ text: '✅ OK', callback_data: 'ok' }]],
+    };
+    await sendTelegramMessage('123', 'hi', 'token', { replyMarkup: keyboard });
+
+    const call = (globalThis.fetch as any).mock.calls[0];
+    const body = JSON.parse(call[1].body);
+    expect(body.reply_markup).toEqual(keyboard);
   });
 });
