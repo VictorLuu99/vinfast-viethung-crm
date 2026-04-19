@@ -20,6 +20,144 @@
 
 ---
 
+## Phase 0 findings (authoritative — overrides spec text where they differ)
+
+Completed 2026-04-19. Every subsequent task MUST use these actual shapes; the spec's invented status names and guessed signatures were wrong.
+
+### AuthedUser (from `apps/api/src/env.ts`)
+
+```ts
+{ id: string; username: string; role: 'super_admin'|'admin'|'marketing'|'sale'; branchId: string|null; mustChangePassword: boolean }
+```
+
+⚠ **`displayName` NOT in AuthedUser.** Task 8 (auth.ts) must either:
+- Option A: fetch full user record and include `displayName` in the returned object (extend AuthedUser shape for Telegram consumer only)
+- Option B: handlers that need `displayName` (e.g., `/menu` greeting, leaderboard `🎯 bạn` marker) call `usersRepo.getById(user.id)` themselves
+
+Pick **Option A**: extend auth.ts's return type to `AuthedUser & { displayName: string }` — cleaner, avoids N+1. Document the extended shape in Task 8.
+
+### CloudflareBindings (from `apps/api/src/env.ts`)
+
+Already has `DB`, `ENVIRONMENT`, `JWT_SECRET`, `TELEGRAM_BOT_TOKEN`, `APP_URL`. Task 11 must **add `TELEGRAM_WEBHOOK_SECRET: string`**.
+
+### Error codes (from `apps/api/src/lib/errors.ts`)
+
+`AppError` subclasses — `.code` string values:
+- `BadRequestError` → `'bad_request'` (400)
+- `UnauthorizedError` → `'unauthorized'` (401)
+- `ForbiddenError` → `'forbidden'` (403)
+- `NotFoundError` → `'not_found'` (404)
+- `ConflictError` → `'conflict'` (409)
+
+Task 15 `safeCall` must map these exactly.
+
+### leadsRepo.list (from `apps/api/src/modules/leads/repo.ts`)
+
+```ts
+Params: { status?: string; priority?: string; branchId?: string; saleId?: string; sourceId?: string; q?: string; dateFrom?: number; dateTo?: number; sort: 'newest'|'oldest'|'stale'; page: number; pageSize: number; forceSaleId?: string }
+Returns: { rows: Array<{ lead: LeadRow; customer: CustomerRow }>; total: number }
+```
+
+⚠ **`status` is a SINGLE string, not array.** Tab `active` must either:
+- Fetch without status filter and filter client-side (simple but loads more rows), OR
+- Add `listByStatusesForSale({ saleId, statuses, page, pageSize, sort })` to the repo
+
+Use the **repo-method approach** — cleaner, keeps pagination accurate. Add this in Task 13 Step 4 (now mandatory, not conditional).
+
+⚠ **Rows are `{ lead, customer }` objects, not flattened.** Handler code in Task 13 must use `row.lead.id`, `row.customer.fullName`, `row.customer.phone` etc.
+
+⚠ **`sort` keys** = `'newest' | 'oldest' | 'stale'` — NOT `'priority_lastStatus'`. For `/mylead`, use `'newest'` (by `lastStatusAt desc`). Priority sorting (hot first) can be layered in the new `listByStatusesForSale` method: `ORDER BY CASE priority WHEN 'hot' THEN 0 WHEN 'warm' THEN 1 ELSE 2 END, lastStatusAt DESC`.
+
+### leadsRepo.getLeadDetail return shape
+
+```ts
+{ lead: LeadRow; customer: CustomerRow; vehicleModelIds: string[]; purchase?: LeadPurchaseRow; activities: Array<{ id, userId, userDisplayName, type, fromValue, toValue, content, createdAt }> }
+```
+
+⚠ **`vehicleModelIds` is string[], NOT resolved names.** Task 14 handler must load `vehicleModels` by IDs to display names. Use `catalogRepo.getVehicleModels()` or `vehicleModels` table lookup.
+
+⚠ Field name is `vehicleModelIds`, NOT `.vehicles`. Update handler code accordingly.
+
+### createLeadService input
+
+```ts
+{ phone: string; fullName: string; area?: string|null; sourceId: string; priority: 'hot'|'warm'|'cold'; adminNote?: string|null; assignToSaleId?: string|null; vehicleModelIds?: string[]; mergeIntoCustomerId?: string }
+```
+⚠ `sourceId` is **required** (not optional). Task 23 step 4 (Source) cannot be skipped.
+
+### closePurchaseService input
+
+```ts
+{ vehicleModelId: string; salePrice: number; paymentMethod: string; invoiceNumber?: string|null; color?: string|null; purchasedAt?: number }
+```
+✓ All fields match spec §6.6 expectations.
+
+### customersRepo
+
+- `findByPhone(phone): Promise<CustomerRow|undefined>` ✓ exists
+- `listLeadsForCustomer(customerId): Promise<LeadRow[]>` — **unordered**. Task 20 handler must sort by `createdAt DESC` and take first 3.
+
+### LEAD_STATUSES (actual, from `packages/shared/src/enums.ts`)
+
+```
+['uncontacted', 'new', 'no_answer', 'considering', 'visited', 'closing', 'installment', 'deposit', 'waiting_stock', 'purchased', 'lost']
+```
+
+⚠ **The spec's status names were INVENTED.** Ignore spec §6.3 status-button list. Use real names:
+
+| status | Vietnamese label | Emoji |
+|---|---|---|
+| `uncontacted` | Chưa liên hệ | ⚪ |
+| `new` | Đã tiếp nhận | 🆕 |
+| `no_answer` | Không bắt máy | 📵 |
+| `considering` | Đang cân nhắc | 🤔 |
+| `visited` | Đã ghé showroom | 🏪 |
+| `closing` | Đang chốt | 🤝 |
+| `installment` | Trả góp | 💳 |
+| `deposit` | Đặt cọc | 💰 |
+| `waiting_stock` | Chờ xe | 🚚 |
+| `purchased` | Đã chốt | ✅ |
+| `lost` | Đã mất | ❌ |
+
+**Tab mapping (corrected):**
+- `need` (🔥 Cần làm) = `['uncontacted']`
+- `active` (⏳ Đang xử lý) = `['new', 'no_answer', 'considering', 'visited', 'closing', 'installment', 'deposit', 'waiting_stock']`
+- `done` (✅ Đã chốt) = `['purchased', 'lost']`
+
+**`STATUS_FLOW` in `keyboards.ts` (Task 10) — use these, not spec §6.3:**
+
+```ts
+const STATUS_FLOW = [
+  { key: 'no_answer', label: '📵 Không bắt máy' },
+  { key: 'considering', label: '🤔 Đang cân nhắc' },
+  { key: 'visited', label: '🏪 Đã ghé showroom' },
+  { key: 'closing', label: '🤝 Đang chốt' },
+  { key: 'installment', label: '💳 Trả góp' },
+  { key: 'deposit', label: '💰 Đặt cọc' },
+  { key: 'waiting_stock', label: '🚚 Chờ xe' },
+];
+```
+
+9 statuses total (incl. `new` which is post-accept state; purchase + lost are special-cased). The keyboard builder may need >= 5 rows of 2 buttons each — layout accordingly.
+
+### notificationsRepo.insert current param shape
+
+```ts
+{ type: string; targetChatId: string; targetUserId?: string|null; relatedLeadId?: string|null; payload: string; targetThreadId?: number|null; scheduledAt?: number }
+```
+
+⚠ **No `replyMarkup` field yet** — Task 24 adds it via migration + type update.
+
+### dispatchPendingNotifications (current behavior)
+
+Calls `sendTelegramMessage(targetChatId, payload, botToken, targetThreadId)` — positional 4th arg for thread. Task 3 already made this backward-compatible; Task 24 will switch callers to the options form to pass `replyMarkup`.
+
+### ROLES
+
+`['super_admin', 'admin', 'marketing', 'sale']` ✓ as expected.
+
+---
+
 ## Phase 0 — Pre-flight inspection
 
 ### Task 0: Read existing APIs before coding
