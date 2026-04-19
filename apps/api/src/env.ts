@@ -5,6 +5,7 @@ export interface CloudflareBindings {
   ENVIRONMENT: 'development' | 'staging' | 'production' | 'test';
   JWT_SECRET: string;
   TELEGRAM_BOT_TOKEN: string;
+  TELEGRAM_WEBHOOK_SECRET: string;
   APP_URL: string;
 }
 

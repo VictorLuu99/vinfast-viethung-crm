@@ -1,19 +1,39 @@
 import { Hono } from 'hono';
 import type { CloudflareBindings, RequestContext } from '../../env.js';
-import { sendTelegramMessage } from '@crm/telegram/client';
-
-/**
- * Telegram Bot webhook handler.
- * When user sends /start to the bot, reply with their Chat ID
- * so they can paste it into the CRM's Bind Telegram page.
- */
+import { createDb } from '../../lib/db.js';
+import { sendTelegramMessage, answerCallbackQuery } from '@crm/telegram/client';
+import { resolveTelegramUser, type TelegramUser } from './auth.js';
+import { parseCallback } from './router.js';
+import { handleStart, handleIdCommand } from './handlers/start.js';
+import { handleMenu } from './handlers/menu.js';
 
 interface TelegramUpdate {
+  update_id: number;
   message?: {
     chat: { id: number; first_name?: string };
     text?: string;
     from?: { first_name?: string; username?: string };
   };
+  callback_query?: {
+    id: string;
+    from: { id: number; first_name?: string };
+    message?: { chat: { id: number } };
+    data?: string;
+  };
+}
+
+// In-memory dedup (accept multi-isolate limitation per spec §8.1)
+const seenUpdateIds = new Set<number>();
+const DEDUP_CAPACITY = 100;
+
+function markSeen(updateId: number): boolean {
+  if (seenUpdateIds.has(updateId)) return false;
+  if (seenUpdateIds.size >= DEDUP_CAPACITY) {
+    const first = seenUpdateIds.values().next().value;
+    if (first !== undefined) seenUpdateIds.delete(first);
+  }
+  seenUpdateIds.add(updateId);
+  return true;
 }
 
 export const telegramWebhookRoutes = new Hono<{
@@ -21,39 +41,137 @@ export const telegramWebhookRoutes = new Hono<{
   Variables: RequestContext;
 }>();
 
-// No auth required — Telegram calls this endpoint directly
 telegramWebhookRoutes.post('/webhook', async (c) => {
-  const update = (await c.req.json()) as TelegramUpdate;
-  const msg = update.message;
-
-  if (!msg?.text) {
-    return c.json({ ok: true }); // ignore non-text messages
+  // Validate secret (skip validation if secret not configured — makes local dev easier)
+  const secret = c.req.header('X-Telegram-Bot-Api-Secret-Token');
+  if (c.env.TELEGRAM_WEBHOOK_SECRET && secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
+    return c.json({ ok: true }); // silent ignore
   }
 
-  const chatId = msg.chat.id.toString();
-  const name = msg.from?.first_name ?? 'bạn';
-
-  if (msg.text === '/start' || msg.text.startsWith('/start ')) {
-    const reply = [
-      `Xin chào ${name}! 👋`,
-      ``,
-      `<b>Chat ID của bạn là:</b>`,
-      `<code>${chatId}</code>`,
-      ``,
-      `📋 Copy số trên → mở CRM → vào mục <b>Telegram</b> → dán vào ô Chat ID → bấm Kết nối.`,
-      ``,
-      `Sau khi kết nối, bạn sẽ nhận thông báo lead mới, nhắc nhở và báo cáo qua đây.`,
-    ].join('\n');
-
-    await sendTelegramMessage(chatId, reply, c.env.TELEGRAM_BOT_TOKEN);
-  } else if (msg.text === '/id' || msg.text === '/chatid') {
-    await sendTelegramMessage(
-      chatId,
-      `Chat ID của bạn: <code>${chatId}</code>`,
-      c.env.TELEGRAM_BOT_TOKEN,
-    );
+  let update: TelegramUpdate;
+  try {
+    update = (await c.req.json()) as TelegramUpdate;
+  } catch {
+    return c.json({ ok: true });
   }
 
-  // Always return 200 to Telegram (otherwise it retries)
+  if (update.update_id !== undefined && !markSeen(update.update_id)) {
+    return c.json({ ok: true }); // duplicate
+  }
+
+  try {
+    await dispatch(update, c.env);
+  } catch (e) {
+    console.error('[tg webhook]', e);
+  }
   return c.json({ ok: true });
 });
+
+async function dispatch(update: TelegramUpdate, env: CloudflareBindings): Promise<void> {
+  const db = createDb(env.DB);
+  const botToken = env.TELEGRAM_BOT_TOKEN;
+  const appUrl = env.APP_URL;
+
+  // --- Callback query path ---
+  if (update.callback_query) {
+    const cq = update.callback_query;
+    const chatId = cq.message?.chat.id.toString();
+    if (!chatId) return;
+    // Always ack to stop spinner
+    await answerCallbackQuery(cq.id, botToken);
+    const user = await resolveTelegramUser(db, chatId);
+    if (!user) {
+      await sendTelegramMessage(
+        chatId,
+        'Chat ID của bạn chưa được liên kết với tài khoản CRM. Vui lòng liên hệ quản trị viên.',
+        botToken,
+      );
+      return;
+    }
+    const parsed = parseCallback(cq.data ?? '');
+    if (!parsed) return;
+    await routeCallback(parsed, chatId, user, env);
+    return;
+  }
+
+  // --- Message path ---
+  const msg = update.message;
+  if (!msg?.text) return;
+  const chatId = msg.chat.id.toString();
+  const firstName = msg.from?.first_name;
+  const text = msg.text.trim();
+
+  // Public commands (no auth required)
+  if (text === '/start' || text.startsWith('/start ')) {
+    await handleStart(chatId, firstName, botToken);
+    return;
+  }
+  if (text === '/id' || text === '/chatid') {
+    await handleIdCommand(chatId, botToken);
+    return;
+  }
+
+  // Auth required for everything else
+  const user = await resolveTelegramUser(db, chatId);
+  if (!user) {
+    await sendTelegramMessage(
+      chatId,
+      'Chat ID của bạn chưa được liên kết với tài khoản CRM. Vui lòng liên hệ quản trị viên.',
+      botToken,
+    );
+    return;
+  }
+
+  if (text.startsWith('/')) {
+    await routeCommand(text, chatId, user, env);
+    return;
+  }
+
+  await routeText(text, chatId, user, env);
+}
+
+// Placeholders — expanded in subsequent tasks
+async function routeCommand(
+  text: string,
+  chatId: string,
+  user: TelegramUser,
+  env: CloudflareBindings,
+): Promise<void> {
+  const botToken = env.TELEGRAM_BOT_TOKEN;
+  const appUrl = env.APP_URL;
+  if (text === '/menu' || text === '/help') {
+    await handleMenu(chatId, user, botToken, appUrl);
+    return;
+  }
+  await sendTelegramMessage(
+    chatId,
+    'Mình không hiểu lệnh này. Bấm /menu để xem các thao tác nhé.',
+    botToken,
+  );
+}
+
+async function routeCallback(
+  parsed: { action: string; args: string[] },
+  chatId: string,
+  user: TelegramUser,
+  env: CloudflareBindings,
+): Promise<void> {
+  const botToken = env.TELEGRAM_BOT_TOKEN;
+  const appUrl = env.APP_URL;
+  if (parsed.action === 'menu') {
+    await handleMenu(chatId, user, botToken, appUrl);
+    return;
+  }
+  await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
+}
+
+async function routeText(
+  _text: string,
+  chatId: string,
+  _user: TelegramUser,
+  env: CloudflareBindings,
+): Promise<void> {
+  const botToken = env.TELEGRAM_BOT_TOKEN;
+  // Session-based routing added in Tasks 16+
+  await sendTelegramMessage(chatId, 'Mình không hiểu. Bấm /menu để xem các thao tác.', botToken);
+}
