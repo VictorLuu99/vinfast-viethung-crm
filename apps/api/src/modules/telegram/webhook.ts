@@ -148,6 +148,11 @@ async function routeCommand(
     await handleMyLeads(chatId, user, env, 'active', 1);
     return;
   }
+  if (text === '/report') {
+    const { handlePersonalReport } = await import('./handlers/reports.js');
+    await handlePersonalReport(chatId, user, env);
+    return;
+  }
   if (text === '/cancel') {
     const { createSessionRepo } = await import('./session.js');
     await createSessionRepo(createDb(env.DB)).clear(chatId);
@@ -275,6 +280,24 @@ async function routeCallback(
   if (parsed.action === 'cs.cancel') {
     const { handleCustomerSearchCancel } = await import('./handlers/customerSearch.js');
     await handleCustomerSearchCancel(chatId, user, env);
+    return;
+  }
+  if (parsed.action === 'rp.me') {
+    const { handlePersonalReport } = await import('./handlers/reports.js');
+    await handlePersonalReport(chatId, user, env);
+    return;
+  }
+  if (parsed.action === 'rp.prev') {
+    const year = Number(parsed.args[0]);
+    const month = Number(parsed.args[1]);
+    if (!year || !month) return;
+    const { handlePersonalReport } = await import('./handlers/reports.js');
+    await handlePersonalReport(chatId, user, env, year, month);
+    return;
+  }
+  if (parsed.action === 'rp.board') {
+    const { handleLeaderboard } = await import('./handlers/reports.js');
+    await handleLeaderboard(chatId, user, env);
     return;
   }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
