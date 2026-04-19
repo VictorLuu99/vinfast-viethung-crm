@@ -130,6 +130,30 @@ export function leadAssignedDmKeyboard(leadId: string): TelegramInlineKeyboard {
   };
 }
 
+// DM to sale for stale-24h / hot-3d reminders.
+// Keep to a single button: open the lead detail where the sale can pick any
+// status transition using the full keyboard. This avoids guessing a specific
+// status mapping from a generic "followed up" button.
+export function staleReminderDmKeyboard(leadId: string): TelegramInlineKeyboard {
+  return {
+    inline_keyboard: [
+      [{ text: '📋 Xem lead', callback_data: encodeCallback('l.det', [leadId]) }],
+    ],
+  };
+}
+
+// DM to admin on hot-3d escalation. Admins use the web app, not the bot — so
+// this is a URL button that deep-links into the CRM with the lead pre-opened.
+export function hotLeadAdminEscalateKeyboard(
+  leadId: string,
+  appUrl?: string,
+): TelegramInlineKeyboard {
+  const base = appUrl ?? 'https://example.com';
+  return {
+    inline_keyboard: [[{ text: '📋 Xem trong app', url: `${base}/leads?open=${leadId}` }]],
+  };
+}
+
 export function skipOrCancelKeyboard(skipCb: string, cancelCb: string): TelegramInlineKeyboard {
   return {
     inline_keyboard: [

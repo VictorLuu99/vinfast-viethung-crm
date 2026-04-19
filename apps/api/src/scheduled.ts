@@ -22,8 +22,8 @@ export async function handleScheduled(
       break;
     }
     case '*/15 * * * *': {
-      const stale = await checkStaleLeads(db);
-      const hot = await checkHotLeads(db);
+      const stale = await checkStaleLeads(db, env.APP_URL);
+      const hot = await checkHotLeads(db, env.APP_URL);
       console.log(JSON.stringify({ cron: 'stale', stale24h: stale.alerted, hot3d: hot.alerted }));
       break;
     }

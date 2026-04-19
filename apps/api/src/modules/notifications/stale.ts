@@ -11,6 +11,10 @@ import {
   type LeadInfo,
   type SaleInfo,
 } from '@crm/telegram/templates';
+import {
+  staleReminderDmKeyboard,
+  hotLeadAdminEscalateKeyboard,
+} from '../telegram/keyboards.js';
 
 const TERMINAL_STATUSES = ['purchased', 'lost'];
 const HOT_EXCLUDED_STATUSES = ['purchased', 'lost', 'closing', 'deposit', 'installment'];
@@ -27,7 +31,7 @@ async function buildLeadInfo(db: AppDb, lead: typeof leads.$inferSelect): Promis
   };
 }
 
-export async function checkStaleLeads(db: AppDb): Promise<{ alerted: number }> {
+export async function checkStaleLeads(db: AppDb, _appUrl?: string): Promise<{ alerted: number }> {
   const repo = createNotificationsRepo(db);
   const cutoff = Date.now() - DAY_MS;
 
@@ -62,12 +66,14 @@ export async function checkStaleLeads(db: AppDb): Promise<{ alerted: number }> {
         targetUserId: sale.id,
         relatedLeadId: lead.id,
         payload: formatStale24h(saleInfo, leadInfo, days),
+        replyMarkup: staleReminderDmKeyboard(lead.id),
       });
     }
 
     if (lead.branchId) {
       const branch = await db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
       if (branch?.telegramGroupId) {
+        // Group message: plain text broadcast, no inline keyboard.
         await repo.insert({
           type: 'lead_stale_24h_group',
           targetChatId: branch.telegramGroupId,
@@ -84,7 +90,7 @@ export async function checkStaleLeads(db: AppDb): Promise<{ alerted: number }> {
   return { alerted };
 }
 
-export async function checkHotLeads(db: AppDb): Promise<{ alerted: number }> {
+export async function checkHotLeads(db: AppDb, appUrl?: string): Promise<{ alerted: number }> {
   const repo = createNotificationsRepo(db);
   const cutoff = Date.now() - 3 * DAY_MS;
 
@@ -120,6 +126,7 @@ export async function checkHotLeads(db: AppDb): Promise<{ alerted: number }> {
         targetUserId: sale.id,
         relatedLeadId: lead.id,
         payload: formatHot3d(saleInfo, leadInfo, days),
+        replyMarkup: staleReminderDmKeyboard(lead.id),
       });
     }
 
@@ -136,12 +143,14 @@ export async function checkHotLeads(db: AppDb): Promise<{ alerted: number }> {
             targetUserId: admin.id,
             relatedLeadId: lead.id,
             payload: formatHot3dAdmin(saleInfo, leadInfo, days),
+            replyMarkup: hotLeadAdminEscalateKeyboard(lead.id, appUrl),
           });
         }
       }
 
       const branch = await db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
       if (branch?.telegramGroupId) {
+        // Group message: plain text broadcast, no inline keyboard.
         await repo.insert({
           type: 'lead_hot_3d_group',
           targetChatId: branch.telegramGroupId,
