@@ -98,6 +98,7 @@ export const telegramSessions = sqliteTable(
 - **1 session active / chatId** — bắt đầu flow mới ⇒ UPSERT đè session cũ.
 - TTL 30 phút. Mỗi write reset `expiresAt`.
 - Cleanup: piggy-back vào cron 5 phút hiện tại (notification dispatcher) — batch delete rows có `expiresAt < now`.
+- **Dependency direction:** `scheduled.ts` (chứa cron) import cleanup function từ `modules/telegram/session.ts`. Không để `session.ts` import ngược lại scheduled — tránh circular.
 
 `stateKey` patterns:
 - `create_lead` — MKT tạo lead
@@ -395,6 +396,14 @@ Buttons: `[📅 Tháng trước] [🏆 Xếp hạng branch] [🏠 Menu]`.
 
 Query dữ liệu: mở rộng `reports` module — thêm method `getSaleMonthlyStats(saleId, year, month)` và `getBranchLeaderboard(branchId, year, month)`.
 
+**Định nghĩa metric (chính xác để tránh drift):**
+- **Lead tiếp nhận** = số lead có `acceptedAt` rơi trong khoảng tháng (assignedSaleId = sale này).
+- **Đã chốt** = số lead với `status = 'purchased'` và `closedAt` trong khoảng tháng.
+- **Close rate** = `purchased count / assigned count` trong khoảng tháng, trong đó `assigned count` = số lead được assign cho sale (theo `assignedAt`) trong tháng đó. Làm tròn %.
+- **Lead nóng đang xử lý** = count `priority='hot' AND status NOT IN ('purchased','lost')` (tính tại thời điểm hiện tại, không phụ thuộc tháng).
+- **Lead quá 24h chưa update** = count `status NOT IN ('purchased','lost') AND now - lastStatusAt > 24h`.
+- **Leaderboard sort key** = `purchased count DESC, close rate DESC`.
+
 #### 6.10 Marketing `/newlead` (multi-step)
 
 Session `create_lead`, 8 steps:
@@ -421,7 +430,7 @@ Nguyên tắc: group = read-only oversight. Mọi thao tác qua DM.
 | Hot 3d | Full + buttons như trên | Gọn |
 | Hot 3d admin escalate | Text + `[📋 Xem lead]` URL button | — |
 | Purchase | Cá nhân DM `🎉 Chúc mừng...` + buttons | Celebration template hiện tại, không buttons |
-| Daily/Weekly/Monthly report | — (không DM sale) | Giữ nguyên |
+| Daily/Weekly/Monthly report (scheduled auto) | — (không DM sale — tránh spam; sale chủ động xem qua `/report` theo §6.9) | Giữ nguyên |
 
 ### 8. Error handling & edge cases
 
@@ -429,7 +438,7 @@ Nguyên tắc: group = read-only oversight. Mọi thao tác qua DM.
 
 - **Luôn return 200** (kể cả lỗi nội tại) — tránh Telegram retry.
 - Validate `X-Telegram-Bot-Api-Secret-Token` header khớp env `TELEGRAM_WEBHOOK_SECRET` — không match → 200 + silent ignore.
-- Idempotent: lưu 100 `update_id` gần nhất trong in-memory Map (reset mỗi cold start — chấp nhận được).
+- Idempotent: lưu 100 `update_id` gần nhất trong in-memory Map (reset mỗi cold start — chấp nhận được). **Giới hạn đã biết:** Workers chạy nhiều isolate song song — 2 concurrent deliveries cùng `update_id` tới 2 isolate khác nhau có thể đều process. Telegram hiếm khi re-deliver sau 200 thành công → risk thấp, chấp nhận được.
 
 #### 8.2 Unknown / unbound chatID
 
@@ -481,6 +490,7 @@ Dùng Miniflare + real D1 (pattern đã có trong `apps/api/src/__tests__`).
 
 **Unit tests** (`telegram/__tests__/router.test.ts`, `session.test.ts`, `keyboards.test.ts`):
 - `encodeCallback` / `parseCallback` round-trip với mọi pattern.
+- **Callback byte budget:** assert worst-case `callback_data` length < 64 cho mọi pattern trong §3.4.
 - Keyboard builders output shape đúng.
 - `session.ts` CRUD + TTL expire.
 
