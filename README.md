@@ -116,10 +116,21 @@ CLOUDFLARE_ACCOUNT_ID=fa2d121bef68dce48efd907dcc068dfb npx wrangler pages deploy
 
 1. Create a bot via [@BotFather](https://t.me/BotFather)
 2. Set `TELEGRAM_BOT_TOKEN` via `wrangler secret put TELEGRAM_BOT_TOKEN`
-3. Set webhook: `curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://api-crm.vinfastviethung.com/api/v1/telegram/webhook"`
-4. Create 1 supergroup with Topics → set Group ID + Topic IDs per branch in CRM admin
-5. Set `ceo_group_chat_id` in CRM Settings page
-6. Users bind their chat ID at `/bind-telegram` (or send `/start` to bot)
+3. Generate a random secret and store it:
+   ```
+   wrangler secret put TELEGRAM_WEBHOOK_SECRET
+   ```
+4. Register the webhook and set bot commands using the deployment script:
+   ```
+   TELEGRAM_BOT_TOKEN=<bot-token> \
+   WEBHOOK_URL=https://api-crm.vinfastviethung.com/api/v1/telegram/webhook \
+   SECRET=<same-secret-from-step-3> \
+   pnpm --filter @crm/api telegram:setup
+   ```
+5. Verify by sending `/start` to the bot in Telegram — should get chatId reply.
+6. Create 1 supergroup with Topics → set Group ID + Topic IDs per branch in CRM admin
+7. Set `ceo_group_chat_id` in CRM Settings page
+8. Users bind their chat ID at `/bind-telegram` (or send `/start` to bot)
 
 ## Scope of sub-plan 3
 
