@@ -148,6 +148,12 @@ async function routeCommand(
     await handleMyLeads(chatId, user, env, 'active', 1);
     return;
   }
+  if (text === '/cancel') {
+    const { createSessionRepo } = await import('./session.js');
+    await createSessionRepo(createDb(env.DB)).clear(chatId);
+    await sendTelegramMessage(chatId, '↩ Đã hủy thao tác đang làm dở.', botToken);
+    return;
+  }
   await sendTelegramMessage(
     chatId,
     'Mình không hiểu lệnh này. Bấm /menu để xem các thao tác nhé.',
@@ -191,16 +197,36 @@ async function routeCallback(
     const [leadId, status] = parsed.args;
     if (!leadId || !status) return;
     if (status === 'lost') {
-      // Task 16 will implement confirm + reason flow
-      await sendTelegramMessage(
-        chatId,
-        'Tính năng "Mất lead" đang được hoàn thiện.',
-        botToken,
-      );
+      const { handleLostStart } = await import('./handlers/leadLost.js');
+      await handleLostStart(chatId, user, env, leadId);
       return;
     }
     const { handleChangeStatus } = await import('./handlers/leadActions.js');
     await handleChangeStatus(chatId, user, env, leadId, status);
+    return;
+  }
+  if (parsed.action === 'l.lost') {
+    const leadId = parsed.args[0];
+    if (!leadId) return;
+    const { handleLostStart } = await import('./handlers/leadLost.js');
+    await handleLostStart(chatId, user, env, leadId);
+    return;
+  }
+  if (parsed.action === 'll.confirm') {
+    const leadId = parsed.args[0];
+    if (!leadId) return;
+    const { handleLostConfirm } = await import('./handlers/leadLost.js');
+    await handleLostConfirm(chatId, user, env, leadId);
+    return;
+  }
+  if (parsed.action === 'll.cancel') {
+    const { handleLostCancel } = await import('./handlers/leadLost.js');
+    await handleLostCancel(chatId, user, env);
+    return;
+  }
+  if (parsed.action === 'lr.skip') {
+    const { handleLostSkip } = await import('./handlers/leadLost.js');
+    await handleLostSkip(chatId, user, env);
     return;
   }
   if (parsed.action === 'l.pr') {
@@ -214,12 +240,21 @@ async function routeCallback(
 }
 
 async function routeText(
-  _text: string,
+  text: string,
   chatId: string,
-  _user: TelegramUser,
+  user: TelegramUser,
   env: CloudflareBindings,
 ): Promise<void> {
   const botToken = env.TELEGRAM_BOT_TOKEN;
-  // Session-based routing added in Tasks 16+
+  const db = createDb(env.DB);
+  const { createSessionRepo } = await import('./session.js');
+  const session = await createSessionRepo(db).get(chatId);
+  if (session?.stateKey.startsWith('lost_reason:')) {
+    const leadId = session.stateKey.slice('lost_reason:'.length);
+    const { handleLostReasonText } = await import('./handlers/leadLost.js');
+    await handleLostReasonText(chatId, user, env, leadId, text);
+    return;
+  }
+  // Future session types (add_note, close_purchase, etc.) will chain here in later tasks.
   await sendTelegramMessage(chatId, 'Mình không hiểu. Bấm /menu để xem các thao tác.', botToken);
 }

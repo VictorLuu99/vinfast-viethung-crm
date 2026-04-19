@@ -205,7 +205,7 @@ describe('lead action callbacks (l.acc / l.st / l.pr)', () => {
     expect(hasError).toBe(true);
   });
 
-  it('l.st:<id>:lost replies with the stub "đang được hoàn thiện" message', async () => {
+  it('l.st:<id>:lost routes to the mark-lost confirm flow (status unchanged until confirmed)', async () => {
     const { app, env, seeds } = await setupTestApp();
     const db = await bindSale(env, seeds, '111');
     const lead = await createLead(db, seeds, {
@@ -226,13 +226,19 @@ describe('lead action callbacks (l.acc / l.st / l.pr)', () => {
       },
     });
 
-    // Status unchanged
+    // Status unchanged (requires explicit confirmation)
     const leadsRepo = createLeadsRepo(db);
     const after = await leadsRepo.getById(lead.id);
     expect(after?.status).toBe('new');
 
     const body = lastSendMessageBody(fetchSpy);
     expect(body).not.toBeNull();
-    expect(body.text).toContain('đang được hoàn thiện');
+    // Confirm prompt surfaces with both confirm + cancel buttons
+    expect(body.text).toContain('Đã mất');
+    const btnDatas = body.reply_markup.inline_keyboard
+      .flat()
+      .map((b: any) => b.callback_data);
+    expect(btnDatas).toContain(`ll.confirm:${lead.id}`);
+    expect(btnDatas).toContain('ll.cancel');
   });
 });
