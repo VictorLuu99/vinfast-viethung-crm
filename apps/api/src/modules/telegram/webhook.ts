@@ -267,6 +267,16 @@ async function routeCallback(
     await handleEditCallback(chatId, user, env, parsed.action, parsed.args);
     return;
   }
+  if (parsed.action === 'cs.start') {
+    const { handleCustomerSearchStart } = await import('./handlers/customerSearch.js');
+    await handleCustomerSearchStart(chatId, user, env);
+    return;
+  }
+  if (parsed.action === 'cs.cancel') {
+    const { handleCustomerSearchCancel } = await import('./handlers/customerSearch.js');
+    await handleCustomerSearchCancel(chatId, user, env);
+    return;
+  }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
 }
 
@@ -300,6 +310,11 @@ async function routeText(
   if (session?.stateKey.startsWith('edit_info:')) {
     const { handleEditText } = await import('./handlers/editLead.js');
     await handleEditText(chatId, user, env, session as any, text);
+    return;
+  }
+  if (session?.stateKey === 'customer_search') {
+    const { handleCustomerSearchText } = await import('./handlers/customerSearch.js');
+    await handleCustomerSearchText(chatId, user, env, text);
     return;
   }
   await sendTelegramMessage(chatId, 'Mình không hiểu. Bấm /menu để xem các thao tác.', botToken);
