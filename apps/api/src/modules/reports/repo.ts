@@ -1,7 +1,30 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gte, lt, inArray, sql } from 'drizzle-orm';
 import { leads, users } from '@crm/db';
 import type { AppDb } from '../../lib/db.js';
 import { DAY_MS } from '../../lib/time.js';
+
+export interface SaleMonthlyStats {
+  saleId: string;
+  year: number;
+  month: number;
+  accepted: number;
+  purchased: number;
+  assigned: number;
+  /** Integer percent 0-100 (rounded). 0 when assigned = 0. */
+  closeRate: number;
+  /** Snapshot — not month-scoped. */
+  hotInProgress: number;
+  /** Snapshot — not month-scoped. */
+  stale24h: number;
+}
+
+export interface LeaderboardRow {
+  saleId: string;
+  displayName: string;
+  purchased: number;
+  assigned: number;
+  closeRate: number;
+}
 
 export function createReportsRepo(db: AppDb) {
   return {
@@ -195,6 +218,176 @@ export function createReportsRepo(db: AppDb) {
         considering7d: Number(considering7d[0]?.c ?? 0),
         new14d: Number(new14d[0]?.c ?? 0),
       };
+    },
+
+    /**
+     * Per-sale monthly stats. Month is 1-12.
+     *
+     * - accepted / purchased / assigned are month-scoped by their respective
+     *   timestamp columns (acceptedAt / closedAt / assignedAt).
+     * - closeRate = round(purchased / assigned * 100); 0 if assigned = 0.
+     * - hotInProgress and stale24h are snapshots (not scoped to month).
+     */
+    async getSaleMonthlyStats(
+      saleId: string,
+      year: number,
+      month: number,
+    ): Promise<SaleMonthlyStats> {
+      const monthStart = new Date(year, month - 1, 1).getTime();
+      const monthEnd = new Date(year, month, 1).getTime();
+      const now = Date.now();
+      const staleThreshold = now - DAY_MS;
+
+      const [acceptedR, purchasedR, assignedR, hotR, staleR] = await Promise.all([
+        db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.assignedSaleId, saleId),
+              gte(leads.acceptedAt, monthStart),
+              lt(leads.acceptedAt, monthEnd),
+            ),
+          ),
+        db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.assignedSaleId, saleId),
+              eq(leads.status, 'purchased'),
+              gte(leads.closedAt, monthStart),
+              lt(leads.closedAt, monthEnd),
+            ),
+          ),
+        db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.assignedSaleId, saleId),
+              gte(leads.assignedAt, monthStart),
+              lt(leads.assignedAt, monthEnd),
+            ),
+          ),
+        db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.assignedSaleId, saleId),
+              eq(leads.priority, 'hot'),
+              sql`${leads.status} NOT IN ('purchased','lost')`,
+            ),
+          ),
+        db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.assignedSaleId, saleId),
+              sql`${leads.status} NOT IN ('purchased','lost')`,
+              lt(leads.lastStatusAt, staleThreshold),
+            ),
+          ),
+      ]);
+
+      const accepted = Number(acceptedR[0]?.c ?? 0);
+      const purchased = Number(purchasedR[0]?.c ?? 0);
+      const assigned = Number(assignedR[0]?.c ?? 0);
+      const closeRate = assigned === 0 ? 0 : Math.round((purchased / assigned) * 100);
+
+      return {
+        saleId,
+        year,
+        month,
+        accepted,
+        purchased,
+        assigned,
+        closeRate,
+        hotInProgress: Number(hotR[0]?.c ?? 0),
+        stale24h: Number(staleR[0]?.c ?? 0),
+      };
+    },
+
+    /**
+     * Branch leaderboard for a given month (1-12).
+     *
+     * Returns one row per active sale in the branch with at least one
+     * assigned or purchased lead in the month. Sorted by purchased DESC,
+     * then closeRate DESC.
+     */
+    async getBranchLeaderboard(
+      branchId: string,
+      year: number,
+      month: number,
+    ): Promise<LeaderboardRow[]> {
+      const monthStart = new Date(year, month - 1, 1).getTime();
+      const monthEnd = new Date(year, month, 1).getTime();
+
+      const salesRows = await db
+        .select({ id: users.id, displayName: users.displayName })
+        .from(users)
+        .where(
+          and(eq(users.branchId, branchId), eq(users.role, 'sale'), eq(users.active, true)),
+        );
+
+      if (salesRows.length === 0) return [];
+
+      const saleIds = salesRows.map((s) => s.id);
+
+      const [purchasedCounts, assignedCounts] = await Promise.all([
+        db
+          .select({
+            saleId: leads.assignedSaleId,
+            c: sql<number>`COUNT(*)`,
+          })
+          .from(leads)
+          .where(
+            and(
+              inArray(leads.assignedSaleId, saleIds),
+              eq(leads.status, 'purchased'),
+              gte(leads.closedAt, monthStart),
+              lt(leads.closedAt, monthEnd),
+            ),
+          )
+          .groupBy(leads.assignedSaleId),
+        db
+          .select({
+            saleId: leads.assignedSaleId,
+            c: sql<number>`COUNT(*)`,
+          })
+          .from(leads)
+          .where(
+            and(
+              inArray(leads.assignedSaleId, saleIds),
+              gte(leads.assignedAt, monthStart),
+              lt(leads.assignedAt, monthEnd),
+            ),
+          )
+          .groupBy(leads.assignedSaleId),
+      ]);
+
+      const purchasedMap = new Map<string, number>();
+      for (const r of purchasedCounts) {
+        if (r.saleId) purchasedMap.set(r.saleId, Number(r.c));
+      }
+      const assignedMap = new Map<string, number>();
+      for (const r of assignedCounts) {
+        if (r.saleId) assignedMap.set(r.saleId, Number(r.c));
+      }
+
+      const rows: LeaderboardRow[] = salesRows.map((s) => {
+        const purchased = purchasedMap.get(s.id) ?? 0;
+        const assigned = assignedMap.get(s.id) ?? 0;
+        const closeRate = assigned === 0 ? 0 : Math.round((purchased / assigned) * 100);
+        return { saleId: s.id, displayName: s.displayName, purchased, assigned, closeRate };
+      });
+
+      // Include only sales with activity in the month.
+      const active = rows.filter((r) => r.assigned > 0 || r.purchased > 0);
+      active.sort((a, b) => b.purchased - a.purchased || b.closeRate - a.closeRate);
+      return active;
     },
   };
 }

@@ -111,3 +111,25 @@ export async function getStaleLeads(db: AppDb, actor: AuthedUser) {
   const repo = createReportsRepo(db);
   return repo.followUpNeeded(scopeBranch(actor), scopeSale(actor));
 }
+
+export async function getSaleMonthlyStats(
+  db: AppDb,
+  _actor: AuthedUser,
+  saleId: string,
+  year: number,
+  month: number,
+) {
+  const repo = createReportsRepo(db);
+  return repo.getSaleMonthlyStats(saleId, year, month);
+}
+
+export async function getBranchLeaderboard(
+  db: AppDb,
+  _actor: AuthedUser,
+  branchId: string,
+  year: number,
+  month: number,
+) {
+  const repo = createReportsRepo(db);
+  return repo.getBranchLeaderboard(branchId, year, month);
+}
