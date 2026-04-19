@@ -7,10 +7,12 @@ import {
   formatLeadAssigned,
   formatLeadAssignedGroup,
   formatPurchaseCelebration,
+  formatPurchaseDmSale,
   type LeadInfo,
   type SaleInfo,
 } from '@crm/telegram/templates';
 import { leadAssignedDmKeyboard } from '../telegram/keyboards.js';
+import { encodeCallback } from '../telegram/router.js';
 
 export interface LeadEventContext {
   db: AppDb;
@@ -138,6 +140,48 @@ export async function emitLeadPurchased(ctx: LeadEventContext, lead: LeadRow): P
       targetChatId: ceoSetting.value,
       relatedLeadId: lead.id,
       payload: text,
+    });
+  }
+
+  // Personal DM to sale with their monthly total
+  if (sale?.telegramChatId) {
+    const saleMonthlyTotal = Number(
+      (
+        await ctx.db
+          .select({ c: sql<number>`COUNT(*)` })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.assignedSaleId, sale.id),
+              eq(leads.status, 'purchased'),
+              sql`${leads.closedAt} >= ${monthStart}`,
+            ),
+          )
+      )[0]?.c ?? 0,
+    );
+
+    const dmText = formatPurchaseDmSale({
+      saleName: sale.displayName,
+      customerName: leadInfo.customerName,
+      vehicleName: vehicle?.name ?? 'Không rõ',
+      salePrice: purchase?.salePrice ?? 0,
+      saleMonthlyTotal,
+    });
+
+    await repo.insert({
+      type: 'purchase_celebration_sale_dm',
+      targetChatId: sale.telegramChatId,
+      targetUserId: sale.id,
+      relatedLeadId: lead.id,
+      payload: dmText,
+      replyMarkup: {
+        inline_keyboard: [
+          [
+            { text: '📋 Báo cáo tôi', callback_data: encodeCallback('rp.me') },
+            { text: '🏠 Menu', callback_data: encodeCallback('menu') },
+          ],
+        ],
+      },
     });
   }
 }

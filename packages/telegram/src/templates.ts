@@ -187,6 +187,27 @@ export function formatVND(amount: number): string {
   return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
 }
 
+// ---- personal DM to sale on purchase close ----
+
+export interface PurchaseDmData {
+  saleName: string;
+  customerName: string;
+  vehicleName: string;
+  salePrice: number;
+  saleMonthlyTotal: number;
+}
+
+export function formatPurchaseDmSale(data: PurchaseDmData): string {
+  return [
+    `🎉 <b>Chúc mừng ${data.saleName} đã chốt xe!</b>`,
+    `👤 Khách: ${data.customerName}`,
+    `🏍 Xe: ${data.vehicleName}`,
+    `💰 Giá: ${formatVND(data.salePrice)}`,
+    ``,
+    `🔥 Tổng xe tháng này của bạn: ${data.saleMonthlyTotal}`,
+  ].join('\n');
+}
+
 export function formatRelativeTime(ms: number): string {
   const diff = Date.now() - ms;
   const hours = Math.floor(diff / 3_600_000);
