@@ -173,6 +173,13 @@ async function routeCallback(
     await handleMyLeads(chatId, user, env, tab ?? 'active', Number(pageStr) || 1);
     return;
   }
+  if (parsed.action === 'l.det') {
+    const leadId = parsed.args[0];
+    if (!leadId) return;
+    const { handleLeadDetail } = await import('./handlers/leadDetail.js');
+    await handleLeadDetail(chatId, user, env, leadId);
+    return;
+  }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
 }
 
