@@ -180,3 +180,62 @@ export function formatMonthlyReport(data: MonthlyReportData): string {
     source,
   ].join('\n');
 }
+
+// ---- formatting helpers (new) ----
+
+export function formatVND(amount: number): string {
+  return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
+}
+
+export function formatRelativeTime(ms: number): string {
+  const diff = Date.now() - ms;
+  const hours = Math.floor(diff / 3_600_000);
+  if (hours < 1) return 'vừa xong';
+  if (hours < 24) return `${hours}h trước`;
+  const days = Math.floor(hours / 24);
+  return `${days} ngày trước`;
+}
+
+// ---- new reusable lead detail block ----
+
+export interface FullLeadInfo extends LeadInfo {
+  status: string;
+  saleNote: string | null;
+  lastStatusAt: number;
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  uncontacted: '⚪ Chưa liên hệ',
+  new: '🆕 Đã tiếp nhận',
+  no_answer: '📵 Không bắt máy',
+  considering: '🤔 Đang cân nhắc',
+  visited: '🏪 Đã ghé showroom',
+  closing: '🤝 Đang chốt',
+  installment: '💳 Trả góp',
+  deposit: '💰 Đặt cọc',
+  waiting_stock: '🚚 Chờ xe',
+  purchased: '✅ Đã chốt',
+  lost: '❌ Đã mất',
+};
+
+export function formatLeadDetail(info: FullLeadInfo): string {
+  const lines = [
+    `👤 <b>${info.customerName}</b>`,
+    `📱 ${info.customerPhone}`,
+  ];
+  if (info.customerArea) lines.push(`📍 ${info.customerArea}`);
+  if (info.vehicleNames.length > 0) lines.push(`🏍 ${info.vehicleNames.join(', ')}`);
+  lines.push(
+    `${PRIORITY_EMOJI[info.priority] ?? '🟡'} ${PRIORITY_LABEL[info.priority] ?? info.priority} | ${STATUS_LABEL[info.status] ?? info.status}`,
+  );
+  if (info.sourceId) lines.push(`🏷 Nguồn: ${info.sourceId}`);
+  if (info.saleNote) lines.push(`💬 Ghi chú: ${info.saleNote}`);
+  lines.push(`⏰ Update cuối: ${formatRelativeTime(info.lastStatusAt)}`);
+  return lines.join('\n');
+}
+
+// ---- lightweight group noti (DM vs group differ) ----
+
+export function formatLeadAssignedGroup(sale: SaleInfo, lead: LeadInfo): string {
+  return `🔔 Lead mới: ${lead.customerName} (${lead.customerPhone}) → Sale: <b>${sale.displayName}</b>`;
+}
