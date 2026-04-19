@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
+import { MissingTelegramBanner } from '@/components/MissingTelegramBanner';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -8,6 +9,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-[100dvh] flex-col">
       <TopBar onMenuToggle={() => setSidebarOpen((v) => !v)} />
+      <MissingTelegramBanner />
       <div className="flex flex-1 overflow-hidden">
         {/* Desktop sidebar */}
         <aside className="hidden md:block w-60 shrink-0 border-r bg-sidebar">
