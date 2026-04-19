@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { sendTelegramMessage } from './client.js';
+import { sendTelegramMessage, answerCallbackQuery } from './client.js';
 
 const mockFetch = vi.fn();
 
@@ -57,5 +57,21 @@ describe('sendTelegramMessage', () => {
     const call = (globalThis.fetch as any).mock.calls[0];
     const body = JSON.parse(call[1].body);
     expect(body.reply_markup).toEqual(keyboard);
+  });
+});
+
+describe('answerCallbackQuery', () => {
+  beforeEach(() => { vi.stubGlobal('fetch', vi.fn()); });
+
+  it('POSTs to answerCallbackQuery with callback_query_id', async () => {
+    (globalThis.fetch as any).mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    await answerCallbackQuery('cbq_123', 'tok', 'Đã nhận');
+    const [url, init] = (globalThis.fetch as any).mock.calls[0];
+    expect(url).toContain('/bot tok/answerCallbackQuery'.replace(' ', ''));
+    const body = JSON.parse(init.body);
+    expect(body.callback_query_id).toBe('cbq_123');
+    expect(body.text).toBe('Đã nhận');
   });
 });

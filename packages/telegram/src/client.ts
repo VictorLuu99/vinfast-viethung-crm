@@ -58,3 +58,25 @@ export async function sendTelegramMessage(
     return { ok: false, error: e instanceof Error ? e.message : 'Unknown error' };
   }
 }
+
+export async function answerCallbackQuery(
+  callbackQueryId: string,
+  botToken: string,
+  text?: string,
+): Promise<TelegramResult> {
+  try {
+    const url = `https://api.telegram.org/bot${botToken}/answerCallbackQuery`;
+    const payload: Record<string, unknown> = { callback_query_id: callbackQueryId };
+    if (text) payload.text = text;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const resBody = (await res.json()) as { ok: boolean; description?: string };
+    if (!resBody.ok) return { ok: false, error: resBody.description ?? 'Unknown error' };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Unknown error' };
+  }
+}
