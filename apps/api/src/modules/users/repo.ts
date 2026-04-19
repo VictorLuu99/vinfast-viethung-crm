@@ -22,6 +22,9 @@ export function createUsersRepo(db: AppDb) {
     async getByUsername(username: string): Promise<UserRow | undefined> {
       return db.query.users.findFirst({ where: eq(users.username, username) });
     },
+    async getByTelegramChatId(chatId: string): Promise<UserRow | undefined> {
+      return db.query.users.findFirst({ where: eq(users.telegramChatId, chatId) });
+    },
     async create(row: UserInsert): Promise<UserRow> {
       await db.insert(users).values(row);
       const created = await db.query.users.findFirst({ where: eq(users.id, row.id) });
