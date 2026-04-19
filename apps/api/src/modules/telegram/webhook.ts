@@ -180,6 +180,36 @@ async function routeCallback(
     await handleLeadDetail(chatId, user, env, leadId);
     return;
   }
+  if (parsed.action === 'l.acc') {
+    const leadId = parsed.args[0];
+    if (!leadId) return;
+    const { handleAccept } = await import('./handlers/leadActions.js');
+    await handleAccept(chatId, user, env, leadId);
+    return;
+  }
+  if (parsed.action === 'l.st') {
+    const [leadId, status] = parsed.args;
+    if (!leadId || !status) return;
+    if (status === 'lost') {
+      // Task 16 will implement confirm + reason flow
+      await sendTelegramMessage(
+        chatId,
+        'Tính năng "Mất lead" đang được hoàn thiện.',
+        botToken,
+      );
+      return;
+    }
+    const { handleChangeStatus } = await import('./handlers/leadActions.js');
+    await handleChangeStatus(chatId, user, env, leadId, status);
+    return;
+  }
+  if (parsed.action === 'l.pr') {
+    const [leadId, prio] = parsed.args;
+    if (!leadId || !prio) return;
+    const { handleChangePriority } = await import('./handlers/leadActions.js');
+    await handleChangePriority(chatId, user, env, leadId, prio as 'hot' | 'warm' | 'cold');
+    return;
+  }
   await sendTelegramMessage(chatId, 'Thao tác này chưa được hỗ trợ. Bấm /menu.', botToken);
 }
 
