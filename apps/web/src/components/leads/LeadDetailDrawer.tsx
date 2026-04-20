@@ -1,4 +1,6 @@
-import { useLeadDetail, useAcceptLead } from '@/hooks/useLeads';
+import { useLeadDetail, useAcceptLead, useAssignLead } from '@/hooks/useLeads';
+import { useSalesWithLoad } from '@/hooks/useSales';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -26,6 +28,21 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
     user?.role === 'super_admin' ||
     (user?.role === 'admin' && user.branchId === data?.lead?.branchId) ||
     (user?.role === 'sale' && user.id === data?.lead?.assignedSaleId);
+
+  const canAssign =
+    user?.role === 'super_admin' ||
+    user?.role === 'marketing' ||
+    (user?.role === 'admin' && data?.lead?.branchId === user.branchId);
+  // Note: useAssignLead URL is built inside its mutationFn, so passing '' is safe — it
+  // only fires when canAssign is true and data is loaded (the JSX guards both).
+  const assignMutation = useAssignLead(data?.lead?.id ?? '');
+  const sales = useSalesWithLoad();
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [pickedSale, setPickedSale] = useState('');
+
+  const visibleSales = (sales.data?.sales ?? [])
+    .filter((s) => user?.role !== 'admin' || s.branchId === user.branchId)
+    .sort((a, b) => a.activeLeadCount - b.activeLeadCount);
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
@@ -68,6 +85,43 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
                 </div>
               </div>
             </div>
+
+            {canAssign && data?.lead && data.lead.assignedSaleId === null ? (
+              <div className="rounded-md border border-yellow-300 bg-yellow-50 p-3">
+                <p className="text-sm text-yellow-900">⚠ Lead này chưa có Sale phụ trách</p>
+                {!assignOpen ? (
+                  <Button size="sm" className="mt-2" onClick={() => setAssignOpen(true)}>
+                    Gán Sale
+                  </Button>
+                ) : (
+                  <div className="mt-2 flex gap-2">
+                    <select
+                      className="rounded border px-2 py-1 text-sm"
+                      value={pickedSale}
+                      onChange={(e) => setPickedSale(e.target.value)}
+                    >
+                      <option value="">— Chọn Sale —</option>
+                      {visibleSales.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.displayName} (đang chăm {s.activeLeadCount})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      disabled={!pickedSale || assignMutation.isPending}
+                      onClick={async () => {
+                        await assignMutation.mutateAsync(pickedSale);
+                        setAssignOpen(false);
+                        setPickedSale('');
+                      }}
+                    >
+                      Xác nhận
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : null}
 
             {data.lead.status === 'uncontacted' && canUpdate && (
               <Button
