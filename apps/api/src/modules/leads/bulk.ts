@@ -68,6 +68,12 @@ export async function bulkImportLeads(
         branchId = sale?.branchId ?? null;
       }
 
+      if (!assignToSaleId) {
+        result.errors.push({ row: i + 1, phone, error: 'Thiếu Sale phụ trách' });
+        result.skipped++;
+        continue;
+      }
+
       // Upsert customer
       const customerId = newId();
       const { customer } = await customersRepo.upsertByPhone(
