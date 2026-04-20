@@ -563,20 +563,20 @@ const visibleSales = (sales.data?.sales ?? [])
   .sort((a, b) => a.activeLeadCount - b.activeLeadCount);
 ```
 
-b) Auto-fill `rowSaleIds` when rows or sales change:
+b) Auto-fill `rowSaleIds` when rows or sales change. Depend on stable primitives (not the recomputed `visibleSales` array) to avoid effect over-firing — same pattern fixed in Task 5:
 
 ```tsx
+const defaultSaleId = visibleSales[0]?.id;
 useEffect(() => {
-  if (isSale || rows.length === 0 || visibleSales.length === 0) return;
-  const defaultId = visibleSales[0]!.id;
+  if (isSale || rows.length === 0 || !defaultSaleId) return;
   setRowSaleIds((prev) => {
     const next = { ...prev };
     rows.forEach((_, i) => {
-      if (!next[i]) next[i] = defaultId;
+      if (!next[i]) next[i] = defaultSaleId;
     });
     return next;
   });
-}, [rows, visibleSales, isSale]);
+}, [rows, defaultSaleId, isSale]);
 ```
 
 c) Replace "Gán Sale mặc định cho tất cả" select behavior — when picked, fill all rows:
