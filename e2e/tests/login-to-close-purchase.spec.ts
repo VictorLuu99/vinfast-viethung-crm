@@ -21,7 +21,7 @@ test('full happy path: login → create users → create lead → accept → clo
   // 1. Log in as CEO (forced change password)
   await page.goto('/login');
   await page.getByLabel('Tên đăng nhập').fill(CEO);
-  await page.getByLabel('Mật khẩu').fill(CEO_PASS_INITIAL);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(CEO_PASS_INITIAL);
 
   // Wait for login response before navigating
   const [loginRes] = await Promise.all([
@@ -90,7 +90,7 @@ test('full happy path: login → create users → create lead → accept → clo
   await expect(page).toHaveURL(/login/);
 
   await page.getByLabel('Tên đăng nhập').fill('mkt.e2e');
-  await page.getByLabel('Mật khẩu').fill('MktPass123');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('MktPass123');
 
   const [mktLoginRes] = await Promise.all([
     page.waitForResponse(
@@ -143,7 +143,7 @@ test('full happy path: login → create users → create lead → accept → clo
   await expect(page).toHaveURL(/login/);
 
   await page.getByLabel('Tên đăng nhập').fill('sale.e2e');
-  await page.getByLabel('Mật khẩu').fill('SalePass123');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('SalePass123');
 
   const [saleLoginRes] = await Promise.all([
     page.waitForResponse(
