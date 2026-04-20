@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -93,8 +93,28 @@ export function ImportLeadsDialog() {
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const sales = useSalesWithLoad();
-  const [defaultSaleId, setDefaultSaleId] = useState('');
+  const [rowSaleIds, setRowSaleIds] = useState<Record<number, string>>({});
+  const [bulkSaleId, setBulkSaleId] = useState<string>('');
   const isSale = user?.role === 'sale';
+
+  const visibleSales = (sales.data?.sales ?? [])
+    .filter((s) => user?.role !== 'admin' || s.branchId === user.branchId)
+    .sort((a, b) => a.activeLeadCount - b.activeLeadCount);
+  const defaultSaleId = visibleSales[0]?.id;
+
+  // Auto-fill rowSaleIds when rows or sales change.
+  // Depend on stable primitive (defaultSaleId) instead of visibleSales array
+  // to avoid effect over-firing.
+  useEffect(() => {
+    if (isSale || rows.length === 0 || !defaultSaleId) return;
+    setRowSaleIds((prev) => {
+      const next = { ...prev };
+      rows.forEach((_, i) => {
+        if (!next[i]) next[i] = defaultSaleId;
+      });
+      return next;
+    });
+  }, [rows, defaultSaleId, isSale]);
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -122,12 +142,19 @@ export function ImportLeadsDialog() {
   }
 
   async function doImport() {
-    setImporting(true);
     setError(null);
+
+    const missingSale = !isSale && rows.some((r, i) => !r._error && !rowSaleIds[i]);
+    if (missingSale) {
+      setError('Có dòng chưa chọn Sale phụ trách. Vui lòng chọn cho từng dòng.');
+      return;
+    }
+
+    setImporting(true);
     try {
       const payload = rows
-        .filter((r) => !r._error)
-        .map((r) => ({
+        .filter((r, i) => !r._error && (isSale || !!rowSaleIds[i]))
+        .map((r, i) => ({
           phone: r.phone,
           fullName: r.fullName,
           area: r.area,
@@ -135,7 +162,7 @@ export function ImportLeadsDialog() {
           priority: r.priority,
           adminNote: r.adminNote,
           saleNote: r.saleNote,
-          assignToSaleId: isSale ? null : (defaultSaleId || r.assignToSaleId || null),
+          assignToSaleId: isSale ? null : rowSaleIds[i] ?? null,
         }));
 
       if (payload.length === 0) {
@@ -157,11 +184,14 @@ export function ImportLeadsDialog() {
     setRows([]);
     setResult(null);
     setError(null);
+    setRowSaleIds({});
+    setBulkSaleId('');
     if (fileRef.current) fileRef.current.value = '';
   }
 
   const validCount = rows.filter((r) => !r._error).length;
   const errorCount = rows.filter((r) => r._error).length;
+  const missingSale = !isSale && rows.some((r, i) => !r._error && !rowSaleIds[i]);
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
@@ -193,17 +223,27 @@ export function ImportLeadsDialog() {
               <div>
                 <label className="text-sm font-medium">Gán Sale mặc định cho tất cả (tùy chọn):</label>
                 <select
+                  data-testid="bulk-sale-select"
                   className="w-full rounded-md border px-3 py-2 text-sm mt-1"
-                  value={defaultSaleId}
-                  onChange={(e) => setDefaultSaleId(e.target.value)}
+                  value={bulkSaleId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setBulkSaleId(id);
+                    if (id) {
+                      setRowSaleIds(Object.fromEntries(rows.map((_, i) => [i, id])));
+                    }
+                  }}
                 >
-                  <option value="">— Không gán —</option>
-                  {(sales.data?.sales ?? [])
-                    .sort((a, b) => a.activeLeadCount - b.activeLeadCount)
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>{s.displayName} (đang chăm {s.activeLeadCount})</option>
-                    ))}
+                  <option value="">— Chọn để fill xuống tất cả —</option>
+                  {visibleSales.map((s) => (
+                    <option key={s.id} value={s.id}>{s.displayName} (đang chăm {s.activeLeadCount})</option>
+                  ))}
                 </select>
+                {visibleSales.length === 0 && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Không có Sale active phù hợp để gán. Liên hệ Admin/Super Admin.
+                  </p>
+                )}
               </div>
             )}
 
@@ -224,6 +264,7 @@ export function ImportLeadsDialog() {
                         <th className="px-2 py-1">Họ tên</th>
                         <th className="px-2 py-1">Khu vực</th>
                         <th className="px-2 py-1">Ưu tiên</th>
+                        <th className="px-2 py-1">Sale</th>
                         <th className="px-2 py-1">Lỗi</th>
                       </tr>
                     </thead>
@@ -235,7 +276,28 @@ export function ImportLeadsDialog() {
                           <td className="px-2 py-1">{r.fullName ?? '—'}</td>
                           <td className="px-2 py-1">{r.area ?? '—'}</td>
                           <td className="px-2 py-1">{r.priority ?? 'warm'}</td>
-                          <td className="px-2 py-1 text-red-600">{r._error ?? ''}</td>
+                          <td className="px-2 py-1">
+                            {!isSale && visibleSales.length > 0 ? (
+                              <select
+                                data-testid={`row-sale-select-${i}`}
+                                className="rounded border px-1 py-0.5 text-xs"
+                                value={rowSaleIds[i] ?? ''}
+                                onChange={(e) =>
+                                  setRowSaleIds({ ...rowSaleIds, [i]: e.target.value })
+                                }
+                              >
+                                <option value="">—</option>
+                                {visibleSales.map((s) => (
+                                  <option key={s.id} value={s.id}>{s.displayName}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="px-2 py-1 text-red-600">
+                            {r._error ?? (!isSale && !rowSaleIds[i] ? 'Thiếu Sale' : '')}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -245,7 +307,16 @@ export function ImportLeadsDialog() {
                   )}
                 </div>
 
-                <Button onClick={doImport} disabled={importing || validCount === 0} className="w-full">
+                <Button
+                  onClick={doImport}
+                  disabled={
+                    importing ||
+                    validCount === 0 ||
+                    (!isSale && visibleSales.length === 0) ||
+                    missingSale
+                  }
+                  className="w-full"
+                >
                   {importing ? 'Đang import...' : `Import ${validCount} lead`}
                 </Button>
               </>
