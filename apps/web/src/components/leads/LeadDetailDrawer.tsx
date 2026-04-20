@@ -93,6 +93,10 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
                   <Button size="sm" className="mt-2" onClick={() => setAssignOpen(true)}>
                     Gán Sale
                   </Button>
+                ) : visibleSales.length === 0 ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Không có Sale active ở chi nhánh này. Liên hệ Super Admin.
+                  </p>
                 ) : (
                   <div className="mt-2 flex gap-2">
                     <select

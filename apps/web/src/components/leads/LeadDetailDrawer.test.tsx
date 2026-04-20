@@ -198,6 +198,27 @@ describe('LeadDetailDrawer — assign Sale UI', () => {
     expect(screen.queryByRole('button', { name: /^Gán Sale$/ })).not.toBeInTheDocument();
   });
 
+  it('admin + branch has zero active sales: banner shows empty-state hint instead of select', async () => {
+    mockUser = { id: 'u-adm', role: 'admin', branchId: 'cs1' };
+    makeLead({ assignedSaleId: null, branchId: 'cs1' });
+    // Sales exist but none in admin's branch — visibleSales will be empty after filtering.
+    mockSales = [
+      { id: 's-cs2-a', displayName: 'CS2 Sale A', branchId: 'cs2', activeLeadCount: 1 },
+      { id: 's-cs3-a', displayName: 'CS3 Sale A', branchId: 'cs3', activeLeadCount: 0 },
+    ];
+
+    render(<LeadDetailDrawer leadId="lead-1" onClose={() => {}} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Gán Sale$/ }));
+
+    expect(
+      screen.getByText(/Không có Sale active ở chi nhánh này\. Liên hệ Super Admin\./),
+    ).toBeInTheDocument();
+    // Empty-state replaces the select+confirm UI entirely.
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Xác nhận$/ })).not.toBeInTheDocument();
+  });
+
   it('admin (branchId=cs1): only sees sales from own branch in dropdown', async () => {
     mockUser = { id: 'u-adm', role: 'admin', branchId: 'cs1' };
     makeLead({ assignedSaleId: null, branchId: 'cs1' });
