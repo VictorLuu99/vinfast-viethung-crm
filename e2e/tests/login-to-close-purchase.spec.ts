@@ -122,9 +122,17 @@ test('full happy path: login → create users → create lead → accept → clo
   // 4. Create a lead via the UI
   await page.getByRole('link', { name: /^Lead$/ }).click();
   await page.getByRole('button', { name: /\+ Thêm lead/ }).click();
+
+  // Verify Task 5 contract: Sale field is required
+  await expect(page.getByLabel(/Sale phụ trách \*/)).toBeVisible();
+
+  // Verify NO "Chưa gán" option exists (was removed in Task 5)
+  const saleOptions = await page.locator('#sale option').allTextContents();
+  expect(saleOptions.some((t) => t.includes('Chưa gán'))).toBe(false);
+
   await page.getByLabel('SDT *').fill('0912345678');
   await page.getByLabel('Họ tên *').fill('Nguyễn Văn E2E');
-  await page.getByLabel('Sale phụ trách').selectOption({ value: saleUserId });
+  await page.getByLabel(/Sale phụ trách \*/).selectOption({ value: saleUserId });
   await page.getByRole('button', { name: /Tạo lead/ }).click();
 
   // Wait for the lead to appear in the table (phone is normalized to +84 format)
