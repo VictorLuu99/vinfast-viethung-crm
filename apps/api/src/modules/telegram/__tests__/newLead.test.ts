@@ -5,7 +5,7 @@ import { createDb } from '../../../lib/db.js';
 import { createUsersRepo } from '../../users/repo.js';
 import { createCustomersRepo } from '../../customers/repo.js';
 import { createSessionRepo } from '../session.js';
-import { leadVehicleInterests, leads } from '@crm/db';
+import { leadVehicleInterests, leads, users } from '@crm/db';
 import { eq } from 'drizzle-orm';
 
 function postWebhook(app: any, env: any, body: any) {
@@ -465,6 +465,76 @@ describe('/newlead 8-step flow', () => {
     expect(session).toBeNull();
     const texts = allSendMessageTexts(fetchSpy);
     expect(texts.some((t) => t.includes('Đã hủy'))).toBe(true);
+  });
+
+  it('promptAssign clears session and sends error when no active sales exist', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const db = await bindMarketing(env, seeds, '222');
+    const sessionRepo = createSessionRepo(db);
+
+    // Deactivate every sale in DB so promptAssign falls through both lookups
+    await db.update(users).set({ active: false }).where(eq(users.role, 'sale'));
+
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    // Walk through to step 6, then trigger nl.vdone → promptAssign
+    await postWebhook(app, env, {
+      update_id: 1300,
+      message: { chat: { id: 222 }, text: '/newlead', from: {} },
+    });
+    await postWebhook(app, env, {
+      update_id: 1301,
+      message: { chat: { id: 222 }, text: '0912345678', from: {} },
+    });
+    await postWebhook(app, env, {
+      update_id: 1302,
+      message: { chat: { id: 222 }, text: 'Nguyễn Văn A', from: {} },
+    });
+    await postWebhook(app, env, {
+      update_id: 1303,
+      callback_query: {
+        id: 'cbq-1303',
+        from: { id: 222 },
+        message: { chat: { id: 222 } },
+        data: 'nl.skip.area',
+      },
+    });
+    await postWebhook(app, env, {
+      update_id: 1304,
+      callback_query: {
+        id: 'cbq-1304',
+        from: { id: 222 },
+        message: { chat: { id: 222 } },
+        data: 'nl.src:fb_ads',
+      },
+    });
+    await postWebhook(app, env, {
+      update_id: 1305,
+      callback_query: {
+        id: 'cbq-1305',
+        from: { id: 222 },
+        message: { chat: { id: 222 } },
+        data: 'nl.prio:hot',
+      },
+    });
+    // nl.vdone → promptAssign should fail with no sales
+    await postWebhook(app, env, {
+      update_id: 1306,
+      callback_query: {
+        id: 'cbq-1306',
+        from: { id: 222 },
+        message: { chat: { id: 222 } },
+        data: 'nl.vdone',
+      },
+    });
+
+    const body = lastSendMessageBody(fetchSpy);
+    expect(body.text).toContain('Không có Sale active');
+
+    // Session must be cleared so user is not stuck mid-flow
+    const session = await sessionRepo.get('222');
+    expect(session).toBeNull();
   });
 
   it('nl.* callback without session sends "Phiên đã hết hạn"', async () => {

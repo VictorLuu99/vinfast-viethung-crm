@@ -217,6 +217,16 @@ async function promptAssign(
     const all = await loadActiveSales(db, null);
     sales.push(...all);
   }
+  if (sales.length === 0) {
+    const sessionRepo = createSessionRepo(db);
+    await sessionRepo.clear(chatId);
+    await sendTelegramMessage(
+      chatId,
+      '❌ Không có Sale active nào trong hệ thống. Liên hệ admin để thêm Sale trước khi tạo lead.',
+      env.TELEGRAM_BOT_TOKEN,
+    );
+    return;
+  }
   const rows: Array<Array<{ text: string; callback_data: string }>> = sales.map((s) => [
     { text: s.displayName, callback_data: encodeCallback('nl.sale', [s.id]) },
   ]);
@@ -480,10 +490,10 @@ export async function handleNewLeadCallback(
 
   if (action === 'nl.confirm') {
     const i = state.inputs;
-    if (!i.phone || !i.fullName || !i.sourceId || !i.priority) {
+    if (!i.phone || !i.fullName || !i.sourceId || !i.priority || !i.assignToSaleId) {
       await sendTelegramMessage(
         chatId,
-        'Thiếu thông tin. Bắt đầu lại từ /menu.',
+        'Thiếu thông tin (chưa chọn Sale?). Bắt đầu lại từ /menu.',
         env.TELEGRAM_BOT_TOKEN,
       );
       await sessionRepo.clear(chatId);
