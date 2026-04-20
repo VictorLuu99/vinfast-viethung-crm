@@ -49,6 +49,48 @@ export const telegramWebhookRoutes = new Hono<{
   Variables: RequestContext;
 }>();
 
+const BOT_COMMANDS = [
+  { command: 'menu', description: 'Mở menu chính' },
+  { command: 'mylead', description: 'Lead của tôi' },
+  { command: 'newlead', description: 'Tạo lead mới (MKT)' },
+  { command: 'report', description: 'Báo cáo' },
+  { command: 'cancel', description: 'Hủy thao tác' },
+  { command: 'help', description: 'Trợ giúp' },
+];
+
+telegramWebhookRoutes.post('/sync-commands', async (c) => {
+  const secret = c.req.header('X-Telegram-Bot-Api-Secret-Token');
+  if (!c.env.TELEGRAM_WEBHOOK_SECRET || secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
+    return c.json({ error: { code: 'forbidden', message: 'Invalid secret' } }, 403);
+  }
+  if (!c.env.TELEGRAM_BOT_TOKEN) {
+    return c.json({ error: { code: 'misconfigured', message: 'TELEGRAM_BOT_TOKEN missing' } }, 500);
+  }
+
+  async function setCommands(body: unknown): Promise<{ ok: boolean; description?: string }> {
+    const res = await fetch(
+      `https://api.telegram.org/bot${c.env.TELEGRAM_BOT_TOKEN}/setMyCommands`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    );
+    return (await res.json()) as { ok: boolean; description?: string };
+  }
+
+  const defaultRes = await setCommands({ commands: BOT_COMMANDS });
+  const viRes = await setCommands({ commands: BOT_COMMANDS, language_code: 'vi' });
+
+  if (!defaultRes.ok || !viRes.ok) {
+    return c.json(
+      { error: { code: 'telegram_error', message: 'setMyCommands failed', details: { defaultRes, viRes } } },
+      502,
+    );
+  }
+  return c.json({ ok: true, registered: BOT_COMMANDS });
+});
+
 telegramWebhookRoutes.post('/webhook', async (c) => {
   // Validate secret (skip validation if secret not configured — makes local dev easier)
   const secret = c.req.header('X-Telegram-Bot-Api-Secret-Token');
