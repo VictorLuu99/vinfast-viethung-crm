@@ -121,6 +121,8 @@ export function ImportLeadsDialog() {
     if (!file) return;
     setResult(null);
     setError(null);
+    setRowSaleIds({});
+    setBulkSaleId('');
 
     const reader = new FileReader();
     reader.onload = (ev) => {

@@ -158,6 +158,61 @@ describe('ImportLeadsDialog', () => {
     });
   });
 
+  it('marketing user: re-uploading a file clears stale row sale picks', async () => {
+    mockUser = { id: 'u-mkt', role: 'marketing', branchId: null };
+    mockSales = [
+      { id: 's-busy', displayName: 'Sale Busy', branchId: 'cs1', activeLeadCount: 10 },
+      { id: 's-free', displayName: 'Sale Free', branchId: 'cs2', activeLeadCount: 1 },
+    ];
+    // First file: 5 rows
+    mockSheetRows = [
+      { SDT: '0901111111' },
+      { SDT: '0902222222' },
+      { SDT: '0903333333' },
+      { SDT: '0904444444' },
+      { SDT: '0905555555' },
+    ];
+
+    renderWithClient(<ImportLeadsDialog />);
+    await userEvent.click(screen.getByRole('button', { name: /import excel/i }));
+    await uploadFakeFile();
+
+    // Auto-fill: every row defaults to least-loaded (s-free)
+    let rowSelects = await screen.findAllByTestId(/row-sale-select-/);
+    expect(rowSelects).toHaveLength(5);
+    await waitFor(() => {
+      expect((rowSelects[2] as HTMLSelectElement).value).toBe('s-free');
+    });
+
+    // User overrides row 2 to Sale Busy
+    await userEvent.selectOptions(rowSelects[2]!, 's-busy');
+    await waitFor(() => {
+      expect((rowSelects[2] as HTMLSelectElement).value).toBe('s-busy');
+    });
+
+    // Now upload a *different* file with only 3 rows
+    mockSheetRows = [
+      { SDT: '0908888881' },
+      { SDT: '0908888882' },
+      { SDT: '0908888883' },
+    ];
+    await uploadFakeFile();
+
+    // After re-upload, all rows should be auto-filled fresh with s-free.
+    // Specifically row 2 must NOT inherit the stale s-busy pick from file A.
+    await waitFor(() => {
+      const after = screen.getAllByTestId(/row-sale-select-/);
+      expect(after).toHaveLength(3);
+      expect((after[0] as HTMLSelectElement).value).toBe('s-free');
+      expect((after[1] as HTMLSelectElement).value).toBe('s-free');
+      expect((after[2] as HTMLSelectElement).value).toBe('s-free');
+    });
+
+    // Bulk-fill select should also have been reset to ''
+    const bulk = screen.getByTestId('bulk-sale-select') as HTMLSelectElement;
+    expect(bulk.value).toBe('');
+  });
+
   it('marketing user: no sales available → Import disabled', async () => {
     mockUser = { id: 'u-mkt', role: 'marketing', branchId: null };
     mockSales = [];
