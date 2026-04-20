@@ -58,6 +58,10 @@ export async function createLeadService(
     inputBranchId = actor.branchId;
   }
 
+  if (!assignToSaleId) {
+    throw new BadRequestError('Lead phải được gán cho một Sale');
+  }
+
   const now = Date.now();
 
   // Validate assigned sale if provided

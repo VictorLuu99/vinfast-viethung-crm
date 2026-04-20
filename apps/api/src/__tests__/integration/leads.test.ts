@@ -38,6 +38,7 @@ describe('POST /api/v1/leads', () => {
         phone: '0985880986', // seeded existing customer
         fullName: 'Nguyễn Huy Cường',
         sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
       }),
     });
     expect(res.status).toBe(201);
@@ -80,6 +81,39 @@ describe('POST /api/v1/leads', () => {
     expect(res.status).toBe(400);
   });
 
+  it('rejects when admin/marketing creates lead without assignToSaleId', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0912345670',
+        fullName: 'X',
+        sourceId: 'fb_ads',
+        // no assignToSaleId
+      }),
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toContain('Sale');
+  });
+
+  it('still allows merge-flow but requires assignToSaleId', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0985880986', // existing seeded customer
+        fullName: 'Nguyễn Huy Cường',
+        sourceId: 'fb_ads',
+        mergeIntoCustomerId: seeds.customerIds[0],
+        // no assignToSaleId — must still 400
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+
   it('normalizes phone so 0985..., 84985..., +84985... all match', async () => {
     const { app, env, seeds } = await setupTestApp();
     const res1 = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
@@ -89,6 +123,7 @@ describe('POST /api/v1/leads', () => {
         phone: '0922333444',
         fullName: 'A',
         sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
       }),
     });
     const body1 = (await res1.json()) as { lead: { customerId: string } };
@@ -101,6 +136,7 @@ describe('POST /api/v1/leads', () => {
         phone: '+84922333444',
         fullName: 'A',
         sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
       }),
     });
     const body2 = (await res2.json()) as { duplicateWarning: { customerId: string } | null };
@@ -304,6 +340,7 @@ describe('leads RBAC and listing', () => {
         phone: '0961111111',
         fullName: 'X',
         sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
       }),
     });
     const { lead } = (await createRes.json()) as { lead: { id: string } };
