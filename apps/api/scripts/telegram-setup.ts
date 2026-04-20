@@ -36,18 +36,24 @@ async function main(): Promise<void> {
     drop_pending_updates: true,
   });
 
-  console.log('Setting bot commands');
-  await call('setMyCommands', {
-    commands: [
-      { command: 'menu', description: 'Mở menu chính' },
-      { command: 'mylead', description: 'Lead của tôi' },
-      { command: 'newlead', description: 'Tạo lead mới (MKT)' },
-      { command: 'report', description: 'Báo cáo' },
-      { command: 'cancel', description: 'Hủy thao tác' },
-      { command: 'help', description: 'Trợ giúp' },
-    ],
-    language_code: 'vi',
-  });
+  const commands = [
+    { command: 'menu', description: 'Mở menu chính' },
+    { command: 'mylead', description: 'Lead của tôi' },
+    { command: 'newlead', description: 'Tạo lead mới (MKT)' },
+    { command: 'report', description: 'Báo cáo' },
+    { command: 'cancel', description: 'Hủy thao tác' },
+    { command: 'help', description: 'Trợ giúp' },
+  ];
+
+  // Default scope (all locales). Without this, clients whose locale is not
+  // explicitly registered (e.g. en, zh) get no command suggestions when typing /.
+  console.log('Setting bot commands (default)');
+  await call('setMyCommands', { commands });
+
+  // Vi locale gets the same descriptions explicitly so future locale-specific
+  // tweaks (en translations, etc.) can branch from here.
+  console.log('Setting bot commands (vi)');
+  await call('setMyCommands', { commands, language_code: 'vi' });
 
   console.log('\nDone. Verify:');
   console.log('  1. Send /start to the bot — should get chatId reply');
