@@ -51,8 +51,6 @@ vi.mock('@/hooks/useSales', () => ({
   }),
 }));
 
-vi.mock('@/hooks/useCreateLead', () => ({}));
-
 vi.mock('@/hooks/useLeads', () => ({
   useCreateLead: () => ({
     mutateAsync: mutateAsyncMock,

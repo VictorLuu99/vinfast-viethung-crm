@@ -36,13 +36,14 @@ export function CreateLeadDialog() {
   const visibleSales = (sales.data?.sales ?? [])
     .filter((s) => user?.role !== 'admin' || s.branchId === user.branchId)
     .sort((a, b) => a.activeLeadCount - b.activeLeadCount);
+  const defaultSaleId = visibleSales[0]?.id;
 
   // Auto-default assignToSaleId after sales loaded (for non-sale roles)
   useEffect(() => {
-    if (!isSale && !assignToSaleId && visibleSales.length > 0) {
-      setAssignToSaleId(visibleSales[0]!.id);
+    if (!isSale && !assignToSaleId && defaultSaleId) {
+      setAssignToSaleId(defaultSaleId);
     }
-  }, [isSale, assignToSaleId, visibleSales]);
+  }, [isSale, assignToSaleId, defaultSaleId]);
 
   // Debounced duplicate check on phone
   useEffect(() => {
