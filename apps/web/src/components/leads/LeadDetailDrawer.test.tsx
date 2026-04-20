@@ -219,6 +219,56 @@ describe('LeadDetailDrawer — assign Sale UI', () => {
     expect(screen.queryByRole('button', { name: /^Xác nhận$/ })).not.toBeInTheDocument();
   });
 
+  it('already-assigned lead + admin: shows muted "Gán lại Sale" affordance, NOT yellow warning', () => {
+    mockUser = { id: 'u-adm', role: 'admin', branchId: 'cs1' };
+    makeLead({ assignedSaleId: 's-existing', branchId: 'cs1' });
+    mockSales = [
+      { id: 's-existing', displayName: 'Sale Existing', branchId: 'cs1', activeLeadCount: 4 },
+      { id: 's-other', displayName: 'Sale Other', branchId: 'cs1', activeLeadCount: 2 },
+    ];
+
+    render(<LeadDetailDrawer leadId="lead-1" onClose={() => {}} />);
+
+    // No alarming yellow banner for an already-assigned lead.
+    expect(screen.queryByText(/Lead này chưa có Sale phụ trách/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gán Sale$/ })).not.toBeInTheDocument();
+
+    // The reassign affordance is present (rendered as a <button> for a11y).
+    expect(screen.getByRole('button', { name: /^Gán lại Sale$/ })).toBeInTheDocument();
+    // Select not yet visible until clicked.
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('clicking "Gán lại Sale" reveals select; selecting + confirming calls mutateAsync with new saleId', async () => {
+    mockUser = { id: 'u-adm', role: 'admin', branchId: 'cs1' };
+    makeLead({ assignedSaleId: 's-existing', branchId: 'cs1' });
+    mockSales = [
+      { id: 's-existing', displayName: 'Sale Existing', branchId: 'cs1', activeLeadCount: 4 },
+      { id: 's-new', displayName: 'Sale New', branchId: 'cs1', activeLeadCount: 1 },
+    ];
+
+    render(<LeadDetailDrawer leadId="lead-1" onClose={() => {}} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Gán lại Sale$/ }));
+
+    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    expect(select).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Xác nhận$/ })).toBeInTheDocument();
+
+    await userEvent.selectOptions(select, 's-new');
+    await userEvent.click(screen.getByRole('button', { name: /^Xác nhận$/ }));
+
+    await waitFor(() => {
+      expect(assignMutateAsyncMock).toHaveBeenCalledWith('s-new');
+    });
+
+    // After success the inline editor closes; "Gán lại Sale" affordance re-appears.
+    await waitFor(() => {
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Gán lại Sale$/ })).toBeInTheDocument();
+    });
+  });
+
   it('admin (branchId=cs1): only sees sales from own branch in dropdown', async () => {
     mockUser = { id: 'u-adm', role: 'admin', branchId: 'cs1' };
     makeLead({ assignedSaleId: null, branchId: 'cs1' });

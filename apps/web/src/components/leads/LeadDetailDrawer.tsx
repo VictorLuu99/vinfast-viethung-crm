@@ -86,45 +86,62 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
               </div>
             </div>
 
-            {canAssign && data?.lead && data.lead.assignedSaleId === null ? (
-              <div className="rounded-md border border-yellow-300 bg-yellow-50 p-3">
-                <p className="text-sm text-yellow-900">⚠ Lead này chưa có Sale phụ trách</p>
-                {!assignOpen ? (
-                  <Button size="sm" className="mt-2" onClick={() => setAssignOpen(true)}>
-                    Gán Sale
-                  </Button>
-                ) : visibleSales.length === 0 ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Không có Sale active ở chi nhánh này. Liên hệ Super Admin.
-                  </p>
-                ) : (
-                  <div className="mt-2 flex gap-2">
-                    <select
-                      className="rounded border px-2 py-1 text-sm"
-                      value={pickedSale}
-                      onChange={(e) => setPickedSale(e.target.value)}
-                    >
-                      <option value="">— Chọn Sale —</option>
-                      {visibleSales.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.displayName} (đang chăm {s.activeLeadCount})
-                        </option>
-                      ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      disabled={!pickedSale || assignMutation.isPending}
-                      onClick={async () => {
+            {canAssign && data?.lead ? (
+              data.lead.assignedSaleId === null ? (
+                <div className="rounded-md border border-yellow-300 bg-yellow-50 p-3">
+                  <p className="text-sm text-yellow-900">⚠ Lead này chưa có Sale phụ trách</p>
+                  {!assignOpen ? (
+                    <Button size="sm" className="mt-2" onClick={() => setAssignOpen(true)}>
+                      Gán Sale
+                    </Button>
+                  ) : visibleSales.length === 0 ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Không có Sale active ở chi nhánh này. Liên hệ Super Admin.
+                    </p>
+                  ) : (
+                    <SaleAssignControls
+                      visibleSales={visibleSales}
+                      pickedSale={pickedSale}
+                      setPickedSale={setPickedSale}
+                      isPending={assignMutation.isPending}
+                      onConfirm={async () => {
                         await assignMutation.mutateAsync(pickedSale);
                         setAssignOpen(false);
                         setPickedSale('');
                       }}
-                    >
-                      Xác nhận
-                    </Button>
-                  </div>
-                )}
-              </div>
+                      className="mt-2"
+                    />
+                  )}
+                </div>
+              ) : !assignOpen ? (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline"
+                  onClick={() => setAssignOpen(true)}
+                >
+                  Gán lại Sale
+                </button>
+              ) : (
+                <div className="rounded-md border bg-muted/30 p-3">
+                  {visibleSales.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Không có Sale active ở chi nhánh này.
+                    </p>
+                  ) : (
+                    <SaleAssignControls
+                      visibleSales={visibleSales}
+                      pickedSale={pickedSale}
+                      setPickedSale={setPickedSale}
+                      isPending={assignMutation.isPending}
+                      onConfirm={async () => {
+                        await assignMutation.mutateAsync(pickedSale);
+                        setAssignOpen(false);
+                        setPickedSale('');
+                      }}
+                    />
+                  )}
+                </div>
+              )
             ) : null}
 
             {data.lead.status === 'uncontacted' && canUpdate && (
@@ -171,5 +188,49 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+interface SaleOption {
+  id: string;
+  displayName: string;
+  activeLeadCount: number;
+}
+
+interface SaleAssignControlsProps {
+  visibleSales: SaleOption[];
+  pickedSale: string;
+  setPickedSale: (v: string) => void;
+  isPending: boolean;
+  onConfirm: () => void;
+  className?: string;
+}
+
+function SaleAssignControls({
+  visibleSales,
+  pickedSale,
+  setPickedSale,
+  isPending,
+  onConfirm,
+  className,
+}: SaleAssignControlsProps) {
+  return (
+    <div className={cn('flex gap-2', className)}>
+      <select
+        className="rounded border px-2 py-1 text-sm"
+        value={pickedSale}
+        onChange={(e) => setPickedSale(e.target.value)}
+      >
+        <option value="">— Chọn Sale —</option>
+        {visibleSales.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.displayName} (đang chăm {s.activeLeadCount})
+          </option>
+        ))}
+      </select>
+      <Button size="sm" disabled={!pickedSale || isPending} onClick={onConfirm}>
+        Xác nhận
+      </Button>
+    </div>
   );
 }
