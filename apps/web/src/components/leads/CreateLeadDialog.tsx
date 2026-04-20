@@ -33,6 +33,17 @@ export function CreateLeadDialog() {
   const sources = useLeadSources();
   const create = useCreateLead();
 
+  const visibleSales = (sales.data?.sales ?? [])
+    .filter((s) => user?.role !== 'admin' || s.branchId === user.branchId)
+    .sort((a, b) => a.activeLeadCount - b.activeLeadCount);
+
+  // Auto-default assignToSaleId after sales loaded (for non-sale roles)
+  useEffect(() => {
+    if (!isSale && !assignToSaleId && visibleSales.length > 0) {
+      setAssignToSaleId(visibleSales[0]!.id);
+    }
+  }, [isSale, assignToSaleId, visibleSales]);
+
   // Debounced duplicate check on phone
   useEffect(() => {
     if (!phone || phone.length < 9) {
@@ -62,6 +73,10 @@ export function CreateLeadDialog() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!isSale && !assignToSaleId) {
+      setError('Vui lòng chọn Sale phụ trách');
+      return;
+    }
     try {
       await create.mutateAsync({
         phone,
@@ -147,26 +162,31 @@ export function CreateLeadDialog() {
           </div>
           {!isSale && (
             <div>
-              <Label htmlFor="sale">Sale phụ trách</Label>
+              <Label htmlFor="sale">Sale phụ trách *</Label>
               <select
                 id="sale"
+                required
                 className="w-full rounded-md border px-3 py-2 text-sm"
                 value={assignToSaleId}
                 onChange={(e) => setAssignToSaleId(e.target.value)}
               >
-                <option value="">— Chưa gán —</option>
-                {[...(sales.data?.sales ?? [])]
-                  .sort((a, b) => a.activeLeadCount - b.activeLeadCount)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.displayName} (đang chăm {s.activeLeadCount})
-                    </option>
-                  ))}
+                {visibleSales.length === 0 && (
+                  <option value="">— Chưa có Sale active —</option>
+                )}
+                {visibleSales.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.displayName} (đang chăm {s.activeLeadCount})
+                  </option>
+                ))}
               </select>
             </div>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={create.isPending}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={create.isPending || (!isSale && visibleSales.length === 0)}
+          >
             {create.isPending ? 'Đang tạo…' : 'Tạo lead'}
           </Button>
         </form>
