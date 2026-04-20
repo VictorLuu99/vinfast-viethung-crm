@@ -101,8 +101,19 @@ if (!assignToSaleId) {
 
 **[apps/web/src/components/leads/LeadFilters.tsx](../../apps/web/src/components/leads/LeadFilters.tsx)** + API list:
 
-- Filter "Sale" thêm option "Chưa gán" (giá trị `__none__` hoặc tương tự).
-- API `GET /leads?saleId=__none__` cần filter `assignedSaleId IS NULL`. Verify hiện trạng — nếu chưa hỗ trợ, mở rộng `listLeads` repo.
+- Filter "Sale" thêm option "Chưa gán".
+- Dùng query param **riêng** `unassigned=1` (không tái sử dụng `saleId` vì `idSchema` sẽ reject sentinel).
+- Mở rộng `listLeadsQuerySchema` ([packages/shared/src/schemas/lead.ts:67](../../packages/shared/src/schemas/lead.ts#L67)) thêm `unassigned: z.coerce.boolean().optional()`.
+- Mở rộng `listLeads` repo: `WHERE assignedSaleId IS NULL` khi `unassigned=true`.
+
+### Branch scoping cho sale dropdown
+
+Admin chỉ được gán sale cùng branch ([service.ts:71-73](../../apps/api/src/modules/leads/service.ts#L71-L73), [service.ts:174-176](../../apps/api/src/modules/leads/service.ts#L174-L176)). Tránh auto-pick sale branch khác → 400.
+
+**Lựa chọn**: scope ở client (đơn giản hơn, không phải đổi API).
+
+- `useSalesWithLoad` đang trả tất cả sales. Web filter bằng `actor.branchId` ở 3 chỗ: `CreateLeadDialog`, `ImportLeadsDialog`, `LeadDetailDrawer`. Nếu `actor.role === 'admin'`, chỉ giữ sales cùng branch. Marketing/super_admin được toàn bộ.
+- Telegram `loadActiveSales(db, branchId)` đã scope đúng ([newLead.ts:81-88](../../apps/api/src/modules/telegram/handlers/newLead.ts#L81-L88)).
 
 ### Schema chung
 
@@ -118,7 +129,9 @@ if (!assignToSaleId) {
 - `createLead` admin/marketing không gửi `assignToSaleId` → 400 + message "Lead phải được gán cho một Sale".
 - `createLead` role=sale không gửi `assignToSaleId` → 200, lead có `assignedSaleId = actor.id`.
 - `bulkImport` CSV có 3 rows, row 2 thiếu `assignToSaleId` → 2 created, 1 in `errors` với message "Thiếu Sale phụ trách".
+- `createLead` với `mergeIntoCustomerId` (gộp khách cũ) vẫn yêu cầu `assignToSaleId` — admin/marketing không gửi → 400.
 - `POST /leads/:id/assign` lead có `assignedSaleId = null`, admin same branch → 200, activity type=`assigned`.
+- `GET /leads?unassigned=1` → trả về chỉ leads có `assignedSaleId IS NULL`.
 
 ### Web vitest
 
