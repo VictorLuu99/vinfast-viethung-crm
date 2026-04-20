@@ -51,7 +51,7 @@ it('still allows merge-flow but requires assignToSaleId', async () => {
       phone: '0985880986', // existing seeded customer
       fullName: 'Nguyễn Huy Cường',
       sourceId: 'fb_ads',
-      mergeIntoCustomerId: seeds.customerCuong?.id ?? undefined,
+      mergeIntoCustomerId: seeds.customerIds[0],
       // no assignToSaleId — must still 400
     }),
   });
@@ -66,7 +66,7 @@ Expected: 2 new tests fail (status 201 instead of 400).
 
 - [ ] **Step 3: Implement guard**
 
-In [apps/api/src/modules/leads/service.ts](../../apps/api/src/modules/leads/service.ts), find this block (~line 53-59):
+`BadRequestError` already imported at top of `service.ts`. In [apps/api/src/modules/leads/service.ts](../../apps/api/src/modules/leads/service.ts), find this block (~line 53-59):
 
 ```ts
   let assignToSaleId: string | null = input.assignToSaleId ?? null;
@@ -115,7 +115,7 @@ If a `bulk.test.ts` exists, add to it. Else add a new `describe('POST /api/v1/le
 ```ts
 it('skips rows missing assignToSaleId with row-level error (admin caller)', async () => {
   const { app, env, seeds } = await setupTestApp();
-  const res = await authedFetch(app, env, seeds.admin.id, '/api/v1/leads/bulk-import', {
+  const res = await authedFetch(app, env, seeds.adminCs1.id, '/api/v1/leads/bulk-import', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -227,12 +227,13 @@ it('?unassigned=1 returns only leads with assignedSaleId IS NULL', async () => {
       assignToSaleId: seeds.saleCs1A.id,
     }),
   });
-  // Insert a legacy unassigned lead directly via DB (bypasses the new guard)
-  const db = (await import('../../lib/db.js')).createDb(env.DB);
-  const { newId } = await import('@crm/shared/utils/ulid');
-  await db.insert((await import('@crm/db')).leads).values({
+  // Insert a legacy unassigned lead directly via DB (bypasses the new guard).
+  // Add `import { createDb } from '../../lib/db.js'`, `import { newId } from '@crm/shared/utils/ulid'`,
+  // and `import { leads } from '@crm/db'` at top of test file if not already imported.
+  const db = createDb(env.DB);
+  await db.insert(leads).values({
     id: newId(),
-    customerId: seeds.customerCuong?.id ?? seeds.saleCs1A.id, // any existing customer
+    customerId: seeds.customerIds[0]!,
     branchId: null,
     assignedSaleId: null,
     sourceId: 'fb_ads',
@@ -712,6 +713,8 @@ Inside the component, near top:
 ```tsx
 const canAssign = user?.role === 'super_admin' || user?.role === 'marketing' ||
   (user?.role === 'admin' && data?.lead?.branchId === user.branchId);
+// Verify useAssignLead at apps/web/src/hooks/useLeads.ts:73-79 — URL is built inside mutationFn,
+// so passing '' is safe (mutateAsync only fires after data loads via the canAssign guard below).
 const assignMutation = useAssignLead(data?.lead?.id ?? '');
 const sales = useSalesWithLoad();
 const [assignOpen, setAssignOpen] = useState(false);
