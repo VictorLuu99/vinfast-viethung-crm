@@ -12,9 +12,20 @@ import { exportLeadsToExcel } from '@/lib/export';
 
 export function LeadsPage() {
   const { user } = useAuth();
-  const [filters, setFilters] = useState<{ status?: string; priority?: string; q?: string }>({});
+  const [filters, setFilters] = useState<{
+    status?: string;
+    priority?: string;
+    q?: string;
+    unassigned?: boolean;
+  }>({});
   const [openId, setOpenId] = useState<string | null>(null);
-  const leads = useLeadsList({ ...filters, page: 1, pageSize: 50, sort: 'newest' });
+  const leads = useLeadsList({
+    ...filters,
+    unassigned: filters.unassigned ? '1' : undefined,
+    page: 1,
+    pageSize: 50,
+    sort: 'newest',
+  });
 
   const canCreate = !!user;
 

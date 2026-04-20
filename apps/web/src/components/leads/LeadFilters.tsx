@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input';
 import { STATUS_LABELS } from './status';
 
 interface Props {
-  value: { status?: string; priority?: string; q?: string };
+  value: { status?: string; priority?: string; q?: string; unassigned?: boolean };
   onChange: (v: Props['value']) => void;
 }
 
@@ -32,6 +32,16 @@ export function LeadFilters({ value, onChange }: Props) {
           <option value="hot">Nóng</option>
           <option value="warm">Ấm</option>
           <option value="cold">Lạnh</option>
+        </select>
+        <select
+          className="flex-1 sm:flex-none sm:w-auto rounded-lg border bg-background px-3 py-2 text-sm"
+          value={value.unassigned ? 'unassigned' : ''}
+          onChange={(e) =>
+            onChange({ ...value, unassigned: e.target.value === 'unassigned' || undefined })
+          }
+        >
+          <option value="">Tất cả Sale</option>
+          <option value="unassigned">Chưa gán</option>
         </select>
       </div>
       <div className="relative sm:w-60">
