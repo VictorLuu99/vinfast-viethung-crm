@@ -28,6 +28,7 @@ export interface ListLeadsFilters {
   priority?: string;
   branchId?: string;
   saleId?: string;
+  unassigned?: boolean;
   sourceId?: string;
   q?: string;
   dateFrom?: number;
@@ -94,6 +95,8 @@ export function createLeadsRepo(db: AppDb) {
       if (filters.dateTo) clauses.push(lte(leads.receivedAt, filters.dateTo));
       if (filters.forceSaleId) {
         clauses.push(eq(leads.assignedSaleId, filters.forceSaleId));
+      } else if (filters.unassigned) {
+        clauses.push(sql`${leads.assignedSaleId} IS NULL`);
       } else if (filters.saleId) {
         clauses.push(eq(leads.assignedSaleId, filters.saleId));
       }

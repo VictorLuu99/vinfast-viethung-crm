@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { setupTestApp, authedFetch } from '../helpers/testApp.js';
+import { createDb } from '../../lib/db.js';
+import { newId } from '@crm/shared/utils/ulid';
+import { leads } from '@crm/db';
 
 describe('POST /api/v1/leads', () => {
   it('marketing creates a new lead with a brand-new phone', async () => {
@@ -329,6 +332,50 @@ describe('leads RBAC and listing', () => {
       },
     );
     expect(res.status).toBe(403);
+  });
+
+  it('?unassigned=1 returns only leads with assignedSaleId IS NULL', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    // Create one assigned lead via API
+    await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0922000001',
+        fullName: 'Assigned',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    // Insert a legacy unassigned lead directly via DB (bypasses the new guard).
+    const db = createDb(env.DB);
+    await db.insert(leads).values({
+      id: newId(),
+      customerId: seeds.customerIds[0]!,
+      branchId: null,
+      assignedSaleId: null,
+      sourceId: 'fb_ads',
+      status: 'uncontacted',
+      priority: 'warm',
+      receivedAt: Date.now(),
+      assignedAt: null,
+      acceptedAt: null,
+      lastStatusAt: Date.now(),
+      saleNote: null,
+      adminNote: null,
+      closedAt: null,
+      createdBy: seeds.marketing.id,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads?unassigned=1');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { leads: Array<{ lead: { assignedSaleId: string | null } }> };
+    expect(body.leads.length).toBeGreaterThan(0);
+    for (const item of body.leads) {
+      expect(item.lead.assignedSaleId).toBeNull();
+    }
   });
 
   it('marketing can edit admin note', async () => {

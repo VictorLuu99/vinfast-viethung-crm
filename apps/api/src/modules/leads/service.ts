@@ -442,6 +442,7 @@ export async function listLeadsService(deps: LeadsServiceDeps, actor: AuthedUser
     priority: query.priority,
     branchId: query.branchId,
     saleId: query.saleId,
+    unassigned: query.unassigned,
     sourceId: query.sourceId,
     q: query.q,
     dateFrom: query.dateFrom,

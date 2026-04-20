@@ -69,6 +69,7 @@ export const listLeadsQuerySchema = paginationSchema.extend({
   priority: prioritySchema.optional(),
   branchId: idSchema.optional(),
   saleId: idSchema.optional(),
+  unassigned: z.coerce.boolean().optional(),
   sourceId: idSchema.optional(),
   q: z.string().max(100).optional(),
   dateFrom: z.coerce.number().optional(),
