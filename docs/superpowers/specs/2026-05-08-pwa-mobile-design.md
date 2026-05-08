@@ -22,7 +22,7 @@ Convert the existing CRM web app (`apps/web`) into an installable Progressive We
 - Backend runs on Cloudflare Workers (Hono) — push sender library must work in Workers runtime.
 - DB is D1 (SQLite). Schema changes via Drizzle migrations.
 - All UI strings in Vietnamese.
-- Existing notification module (`apps/api/src/modules/notifications`) is the integration point; do not duplicate event detection logic.
+- Existing notification system is **Telegram-only**: lead events (in `apps/api/src/modules/leads/events.ts` and similar) enqueue rows into `notification_log`, which the cron-driven dispatcher (`apps/api/src/modules/notifications/service.ts`) sends to Telegram. There is **no** in-app notification feed in the web app. Web Push is therefore a **new parallel channel**, triggered at the same event sites that currently enqueue Telegram messages — not a fan-out from existing in-app notifications.
 
 ## Architecture
 
@@ -44,7 +44,10 @@ Use `vite-plugin-pwa` (Workbox under the hood) for service worker generation and
 
 ### Web Push
 
-**VAPID keys:** Generate one keypair, store private key as Cloudflare Workers secret (`VAPID_PRIVATE_KEY`), expose public key to frontend via existing env mechanism.
+**VAPID keys:** Generate one keypair (one-off script committed to `scripts/`).
+- Private key + subject email: Cloudflare Workers secrets (`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), set via `wrangler secret put`.
+- Public key: baked into the frontend at build time as `VITE_VAPID_PUBLIC_KEY` (read from `apps/web/.env` / CI env). The web app is a static Vite build; there is no runtime env-injection path.
+- Document a manual rotation runbook in `docs/runbooks/` (out of scope for v1 implementation but the doc is in scope).
 
 **New DB table** (`packages/db/src/schema.ts` → migration via `pnpm db:generate`):
 
@@ -61,7 +64,11 @@ push_subscriptions {
 }
 ```
 
-One user may have multiple subscriptions (multiple devices). Endpoint is unique to dedupe re-subscriptions from the same device.
+One user may have multiple subscriptions (multiple devices).
+
+**Endpoint dedup semantics (shared-device case):** `endpoint` is globally unique. On `POST /api/push/subscribe`, perform an upsert keyed on `endpoint`. If the existing row's `user_id` differs from the authenticated user (shared device, previous user logged out without cleanup), **overwrite** `user_id` and refresh keys — last writer wins. This prevents push notifications leaking to the previous user on a shared device.
+
+**Per-user push toggle:** Add a `push_enabled` boolean column to the `users` table (default `true`). Surface in the existing user settings page as a single checkbox: "Nhận thông báo đẩy". The push fan-out skips users where `push_enabled = false`. (Note: there is no existing per-channel notification preferences table; this is the minimum viable preference.)
 
 **New API module** `apps/api/src/modules/push/`:
 
@@ -69,11 +76,13 @@ One user may have multiple subscriptions (multiple devices). Endpoint is unique 
 - `DELETE /api/push/subscribe/:id` — removes a subscription (logout cleanup, device removed).
 - `POST /api/push/test` — sends a test notification to the calling user's own subscriptions (debug only, role-gated to admins).
 
-**Push sender** uses a Workers-compatible web-push library. Candidates: `@negrel/webpush` or hand-rolled using Web Crypto API (the standard `web-push` npm package depends on Node crypto and won't run in Workers — verify before committing). Implementation plan must validate library choice in a spike.
+**Push sender** uses a Workers-compatible web-push library. The standard `web-push` npm package depends on Node crypto and **will not run in Workers** — confirmed. Candidates: `@negrel/webpush` or hand-rolled using Web Crypto API (VAPID JWT signing + AES-GCM payload encryption per RFC 8291). Implementation plan must run a spike to pick one and prove it works against FCM and APNs endpoints. **Risk:** if the spike reveals neither is viable in 1 day, escalate scope.
 
-**Integration into existing notifications module:** In the existing notification creation path (`apps/api/src/modules/notifications`), after persisting an in-app notification, fan out to push: query `push_subscriptions` by `user_id`, send to each endpoint best-effort (catch errors, prune 410 Gone subscriptions). Push send is fire-and-forget — must not block the API response. Use `ctx.waitUntil()` to keep the Worker alive.
+**Integration with existing event sites:** Identify every place that currently inserts into `notification_log` (today: `apps/api/src/modules/leads/events.ts` and any similar event emitters). At each site, after the existing Telegram-enqueue, also call a new `pushNotificationService.notifyUser(userId, { title, body, deepLinkUrl })`. The push call must be best-effort and non-blocking via `ctx.waitUntil()`. Push send failures must not affect the existing Telegram path.
 
-**Channel preference:** Respect existing per-user notification preferences. If a user has disabled push (or all notifications), skip the fan-out.
+**Channel filter:** Skip push fan-out if `users.push_enabled = false`. There is no per-event-type preference (out of scope).
+
+**Service worker scope:** The SW must **not** intercept `/api/*` requests at all (configure Workbox to exclude this path). Caching API responses risks serving stale auth state or stale lead data.
 
 ### Frontend
 
@@ -89,7 +98,13 @@ One user may have multiple subscriptions (multiple devices). Endpoint is unique 
 
 - `<PushPermissionPrompt />` — triggered on first visit to the Leads page (or after 10s idle on dashboard, whichever first). Shows modal "Bật thông báo để không bỏ lỡ lead mới?" → on accept, calls `Notification.requestPermission()` and subscribes via `POST /api/push/subscribe`. Persists state (`asked`/`granted`/`denied`) in `localStorage`.
 
-- iOS detection helper that checks both iOS UA and standalone display mode (push only works in standalone iOS PWAs ≥ 16.4).
+- iOS detection helper that checks both iOS UA and standalone display mode.
+
+**iOS Web Push constraints (must enforce in client code):**
+1. Requires iOS 16.4+. Lower versions: hide the push prompt entirely, show a tooltip "Cập nhật iOS lên 16.4 trở lên để nhận thông báo".
+2. The PWA must be in **standalone display mode** when subscribing — `pushManager.subscribe()` from a Safari tab silently fails. Detection: `window.matchMedia('(display-mode: standalone)').matches`.
+3. `pushManager.subscribe()` MUST pass `userVisibleOnly: true` (Apple rejects silent push).
+4. iOS may evict push subscriptions if the PWA hasn't been opened in ~weeks. Backend pruning of 404/410 endpoints handles this; user can re-subscribe by reopening the app.
 
 **Mobile UX fixes (targeted, not a redesign):**
 
@@ -98,7 +113,9 @@ One user may have multiple subscriptions (multiple devices). Endpoint is unique 
 - `theme-color` meta in manifest matching app header color.
 - Disable pull-to-refresh on infinite-scroll pages via `overscroll-behavior: contain`.
 
-**Logout cleanup:** On logout, fetch the current subscription endpoint and call `DELETE /api/push/subscribe/:id` before clearing the session. Best-effort — don't block logout if it fails.
+**Logout cleanup:** On successful subscribe, the API returns the row `id`; the frontend persists it in `localStorage` (`pushSubscriptionId`). On logout, before clearing the session, call `DELETE /api/push/subscribe/:id` using that stored id, then clear the localStorage key. Best-effort — don't block logout if it fails. Also call `subscription.unsubscribe()` browser-side to revoke the local PushSubscription.
+
+**Notification deep-link auth fallback:** When a user taps a notification, the SW opens the app at the deep-link URL. The browser sends existing cookies, but if the JWT cookie has expired, the API gates will redirect to login. Document this as expected behavior: user lands on login → enters password → the existing post-login redirect logic carries them to the originally-requested deep link. No new auth code required, but verify the post-login redirect honors the deep-link path.
 
 ## Components & Responsibilities
 
@@ -107,7 +124,9 @@ One user may have multiple subscriptions (multiple devices). Endpoint is unique 
 | Build    | `vite-plugin-pwa` config in `apps/web/vite.config.ts` | Generate SW, inject manifest, configure cache strategies.                 |
 | DB       | `push_subscriptions` table + Drizzle schema          | Persist per-device push subscriptions.                                    |
 | API      | `apps/api/src/modules/push/{routes,repo,service}.ts` | Subscribe/unsubscribe/test endpoints.                                     |
-| API      | Hook in `apps/api/src/modules/notifications/service.ts` | Fan-out web push alongside in-app notification creation.                  |
+| API      | Hooks at every existing `notification_log` insertion site (e.g., `apps/api/src/modules/leads/events.ts`) | Call `pushNotificationService.notifyUser` alongside Telegram enqueue. |
+| API      | New `apps/api/src/modules/push/service.ts` `notifyUser` helper | Look up subscriptions, check `users.push_enabled`, fan-out via `ctx.waitUntil()`. |
+| DB       | `users.push_enabled` boolean column (migration)        | Per-user kill switch for push notifications.                              |
 | API      | Push sender utility (Workers-compatible web-push)    | Sign and POST to push endpoints; prune dead subscriptions.                |
 | Frontend | `<InstallPrompt />`                                  | Platform-aware install UX.                                                |
 | Frontend | `<PushPermissionPrompt />`                           | Request permission with smart timing; subscribe via API.                  |
@@ -137,13 +156,15 @@ One user may have multiple subscriptions (multiple devices). Endpoint is unique 
 5. Backend upserts into `push_subscriptions`.
 
 ### Push delivery
-1. Server-side event creates a notification (e.g., new lead assigned).
-2. Existing notifications service persists in-app notification.
-3. Fan-out hook queries `push_subscriptions WHERE user_id = ?`.
-4. For each subscription, sign with VAPID + POST to endpoint via `ctx.waitUntil()`.
-5. On 404/410 response: delete the subscription row (device unregistered).
-6. SW on device receives `push` event → shows notification with title, body, icon, deep-link URL.
-7. User taps notification → SW `notificationclick` → opens app at the deep-link.
+1. Server-side event happens (e.g., new lead assigned to user X).
+2. Existing event handler enqueues Telegram notification into `notification_log` as today.
+3. Same handler also calls `pushNotificationService.notifyUser(X, ...)` — wrapped in `ctx.waitUntil()` so it doesn't block the API response.
+4. Helper checks `users.push_enabled`; skips if false.
+5. Helper queries `push_subscriptions WHERE user_id = X`.
+6. For each subscription, sign with VAPID + POST to endpoint.
+7. On 404/410 response: delete the subscription row (device unregistered).
+8. SW on device receives `push` event → shows notification with title, body, icon, deep-link URL.
+9. User taps notification → SW `notificationclick` → opens app at the deep-link (auth fallback to login if JWT expired).
 
 ## Error Handling
 
@@ -194,15 +215,16 @@ One user may have multiple subscriptions (multiple devices). Endpoint is unique 
 | -------------------------------------------------------------------------- | ------ |
 | Setup `vite-plugin-pwa`, manifest, offline cache config                    | 0.5    |
 | `push_subscriptions` table, migration, repo, 3 API endpoints               | 0.5    |
-| Workers-compatible web-push spike + integration into notifications module  | 1.0    |
+| Workers-compatible web-push spike + integration at event sites             | 1.5 (was 1.0 — risk-padded for library uncertainty) |
+| `users.push_enabled` migration + settings UI checkbox                      | 0.25   |
 | Frontend: `<InstallPrompt />`, `<PushPermissionPrompt />`, subscribe flow  | 1.0    |
 | iOS-specific UX (install guide modal, safe-area CSS)                       | 0.5    |
 | Update toast component, manual QA, bug fixes                               | 0.5    |
-| **Total**                                                                  | **~4** |
+| **Total**                                                                  | **~4.75** (round to 5) |
 
 ## Open Questions for Implementation Plan
 
-1. **Workers-compatible web-push library:** Spike needed. `web-push` (npm) uses Node crypto. Candidates: `@negrel/webpush`, manual implementation via Web Crypto API. Pick during planning.
-2. **Notification preferences UI:** Today users may not have a per-channel toggle for push. Plan must check existing `notifications` module schema and either reuse or add a `push_enabled` toggle in user settings.
-3. **VAPID key rotation:** Out of scope for v1, but document a manual rotation runbook.
-4. **Deep-link routing for notification taps:** Need to confirm TanStack Router can handle initial-load navigation from a SW-provided URL.
+1. **Workers-compatible web-push library:** Spike needed (1 day budget, padded). `web-push` (npm) uses Node crypto and is confirmed incompatible with Workers. Candidates: `@negrel/webpush`, manual implementation via Web Crypto API (VAPID JWT + AES-GCM RFC 8291). Pick during planning. Risk: if neither viable in budget, escalate.
+2. **VAPID key rotation runbook:** Document manual rotation steps in `docs/runbooks/`. Rotation itself is not implemented in v1 (would require key versioning).
+3. **Deep-link routing for notification taps:** Verify TanStack Router can handle initial-load navigation from a SW `clients.openWindow(url)` call. Should work since it's a standard URL load, but confirm in spike.
+4. **Post-login redirect honors deep links:** Confirm the existing login flow preserves the originally-requested path through the auth redirect (used for the JWT-expired notification-tap fallback).
