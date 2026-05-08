@@ -174,7 +174,7 @@ One user may have multiple subscriptions (multiple devices).
 | Push subscribe fails (server error)    | Toast "Không thể bật thông báo, thử lại sau". Don't persist `granted` state. |
 | Push subscribe fails (permission denied) | Persist `denied` in localStorage. Don't ask again unless user clicks a "Bật thông báo" button in settings (future). |
 | Push send returns 404/410              | Delete subscription row. Log for observability.                           |
-| Push send returns 5xx                  | Log, don't retry (best-effort). User still sees in-app notification.      |
+| Push send returns 5xx                  | Log, don't retry (best-effort). User still receives the Telegram notification via the existing channel. |
 | SW registration fails                  | Log to console. App still works as a normal SPA without offline/push.     |
 | iOS user on Safari (not standalone) tries to enable push | Detection short-circuits before `requestPermission`. Show iOS install guide instead. |
 
