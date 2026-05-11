@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { motion } from 'framer-motion';
 import {
   Home,
   List,
@@ -193,6 +194,19 @@ const NAV: NavItem[] = [
   },
 ];
 
+const itemVariants = {
+  hidden: { opacity: 0, x: -8 },
+  visible: (i: number) => ({
+    opacity: 1,
+    x: 0,
+    transition: {
+      delay: i * 0.03,
+      duration: 0.2,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  }),
+};
+
 interface SidebarProps {
   onNavigate: () => void;
 }
@@ -206,23 +220,31 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const adminItems = items.filter((i) => i.group === 'admin');
   const otherItems = items.filter((i) => i.group === 'other');
 
-  function NavLink({ item }: { item: NavItem }) {
+  function NavLink({ item, index }: { item: NavItem; index: number }) {
     const Icon = item.icon;
     return (
-      <Link
-        key={item.to}
-        to={item.to}
-        onClick={onNavigate}
-        className={cn(
-          'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-foreground/80 transition-colors hover:bg-accent hover:text-foreground',
-        )}
-        activeProps={{ className: 'bg-primary/10 text-primary font-semibold hover:bg-primary/10' }}
-      >
-        <Icon className="h-4 w-4 shrink-0" />
-        {item.label}
-      </Link>
+      <motion.div custom={index} initial="hidden" animate="visible" variants={itemVariants}>
+        <Link
+          to={item.to}
+          onClick={onNavigate}
+          className="relative flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-muted-foreground transition-colors duration-fast hover:bg-card-alt hover:text-foreground press"
+          activeProps={{ className: 'relative flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm bg-primary-tint text-primary font-semibold hover:bg-primary-tint press nav-active' }}
+        >
+          {({ isActive }: { isActive: boolean }) => (
+            <>
+              {isActive && (
+                <span className="absolute left-0 inset-y-1 w-1 rounded-r-full bg-primary" aria-hidden="true" />
+              )}
+              <Icon className="h-4 w-4 shrink-0" />
+              {item.label}
+            </>
+          )}
+        </Link>
+      </motion.div>
     );
   }
+
+  let globalIndex = 0;
 
   return (
     <div className="flex h-full flex-col">
@@ -232,7 +254,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         <span className="font-semibold text-sm">CRM VinFast</span>
         <button
           onClick={onNavigate}
-          className="ml-auto rounded-lg p-1.5 hover:bg-muted"
+          className="ml-auto rounded-lg p-1.5 hover:bg-muted transition-colors press"
           aria-label="Đóng menu"
         >
           <X className="h-5 w-5" />
@@ -241,7 +263,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
 
       <nav className="flex flex-col gap-1 p-3 overflow-y-auto flex-1 scrollbar-thin">
         {mainItems.map((item) => (
-          <NavLink key={item.to} item={item} />
+          <NavLink key={item.to} item={item} index={globalIndex++} />
         ))}
 
         {adminItems.length > 0 && (
@@ -250,7 +272,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               Quản lý
             </div>
             {adminItems.map((item) => (
-              <NavLink key={item.to} item={item} />
+              <NavLink key={item.to} item={item} index={globalIndex++} />
             ))}
           </>
         )}
@@ -261,7 +283,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               Khác
             </div>
             {otherItems.map((item) => (
-              <NavLink key={item.to} item={item} />
+              <NavLink key={item.to} item={item} index={globalIndex++} />
             ))}
           </>
         )}
@@ -270,7 +292,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       {/* User info at bottom on mobile */}
       <div className="border-t p-3 md:hidden">
         <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
-          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm">
+          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm shrink-0">
             {user.displayName?.charAt(0)?.toUpperCase() ?? 'U'}
           </div>
           <div className="min-w-0 flex-1">

@@ -48,7 +48,7 @@ function DialogContent({ className, children, ...props }: React.HTMLAttributes<H
       />
       <div
         className={cn(
-          'fixed z-50 w-[calc(100%-2rem)] max-w-lg rounded-xl border bg-background p-4 md:p-6 shadow-xl',
+          'fixed z-50 w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-border bg-card p-5 md:p-6',
           'left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%]',
           'max-h-[90dvh] overflow-y-auto',
           'animate-scale-in',

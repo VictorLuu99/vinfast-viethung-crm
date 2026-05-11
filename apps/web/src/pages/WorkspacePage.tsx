@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { motion } from 'framer-motion';
 import {
   CheckSquare,
   Users,
@@ -14,6 +15,19 @@ import { useAuth } from '@/hooks/useAuth';
 import { useWorkspaceSummary } from '@/hooks/useWorkspaceSummary';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: {
+      delay: i * 0.05,
+      duration: 0.25,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  }),
+};
 
 function formatVnd(amount: number): string {
   if (amount >= 1_000_000_000) {
@@ -86,18 +100,18 @@ export function WorkspacePage() {
   return (
     <div className="space-y-4 md:space-y-6">
       {/* Greeting header */}
-      <div>
-        <h1 className="text-xl md:text-2xl font-bold">
+      <div className="mb-6 md:mb-8 text-center md:text-left">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">
           Chào, {user?.fullName ?? user?.displayName}
         </h1>
-        <p className="text-sm text-muted-foreground capitalize">{today}</p>
+        <p className="text-sm text-muted-foreground capitalize mt-1">{today}</p>
       </div>
 
       {/* Widget grid */}
-      <div className="grid grid-cols-12 gap-4">
+      <div className="grid grid-cols-12 gap-4 md:gap-6">
 
         {/* Tasks today */}
-        <div className="col-span-12 sm:col-span-6 lg:col-span-4">
+        <motion.div custom={0} initial="hidden" animate="visible" variants={cardVariants} className="col-span-12 sm:col-span-6 lg:col-span-4">
           <Card className="h-full">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -107,14 +121,14 @@ export function WorkspacePage() {
                 </CardTitle>
                 <Link
                   to="/tasks"
-                  className="text-xs text-primary hover:underline flex items-center gap-1"
+                  className="text-sm font-medium text-primary hover:text-primary/80 inline-flex items-center gap-1"
                 >
                   Xem tất cả <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-3">{data?.todayTasks.total ?? 0}</div>
+              <div className="stat-number mb-3">{data?.todayTasks.total ?? 0}</div>
               <div className="space-y-1">
                 <StatRow label="Hoàn thành" value={data?.todayTasks.done ?? 0} colorClass="text-green-600" />
                 <StatRow label="Chờ xử lý" value={data?.todayTasks.pending ?? 0} />
@@ -126,10 +140,10 @@ export function WorkspacePage() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Active leads */}
-        <div className="col-span-12 sm:col-span-6 lg:col-span-4">
+        <motion.div custom={1} initial="hidden" animate="visible" variants={cardVariants} className="col-span-12 sm:col-span-6 lg:col-span-4">
           <Card className="h-full">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -139,14 +153,14 @@ export function WorkspacePage() {
                 </CardTitle>
                 <Link
                   to="/leads"
-                  className="text-xs text-primary hover:underline flex items-center gap-1"
+                  className="text-sm font-medium text-primary hover:text-primary/80 inline-flex items-center gap-1"
                 >
                   Xem tất cả <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-3">{data?.activeLeads.total ?? 0}</div>
+              <div className="stat-number mb-3">{data?.activeLeads.total ?? 0}</div>
               <div className="space-y-1">
                 <StatRow label="Chưa liên hệ" value={data?.activeLeads.uncontacted ?? 0} colorClass={(data?.activeLeads.uncontacted ?? 0) > 0 ? 'text-amber-600' : undefined} />
                 <StatRow label="Warm" value={data?.activeLeads.warm ?? 0} />
@@ -154,10 +168,10 @@ export function WorkspacePage() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Pending quotes */}
-        <div className="col-span-12 sm:col-span-6 lg:col-span-4">
+        <motion.div custom={2} initial="hidden" animate="visible" variants={cardVariants} className="col-span-12 sm:col-span-6 lg:col-span-4">
           <Card className="h-full">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -167,23 +181,23 @@ export function WorkspacePage() {
                 </CardTitle>
                 <Link
                   to="/quotes"
-                  className="text-xs text-primary hover:underline flex items-center gap-1"
+                  className="text-sm font-medium text-primary hover:text-primary/80 inline-flex items-center gap-1"
                 >
                   Xem chi tiết <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-3">{data?.pendingQuotes ?? 0}</div>
+              <div className="stat-number mb-3">{data?.pendingQuotes ?? 0}</div>
               <p className="text-sm text-muted-foreground">
                 Báo giá đã gửi, còn hiệu lực
               </p>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Processing orders */}
-        <div className="col-span-12 sm:col-span-6 lg:col-span-4">
+        <motion.div custom={3} initial="hidden" animate="visible" variants={cardVariants} className="col-span-12 sm:col-span-6 lg:col-span-4">
           <Card className="h-full">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -193,14 +207,14 @@ export function WorkspacePage() {
                 </CardTitle>
                 <Link
                   to="/orders"
-                  className="text-xs text-primary hover:underline flex items-center gap-1"
+                  className="text-sm font-medium text-primary hover:text-primary/80 inline-flex items-center gap-1"
                 >
                   Xem chi tiết <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-3">
+              <div className="stat-number mb-3">
                 {(data?.processingOrders.draft ?? 0) + (data?.processingOrders.deposited ?? 0)}
               </div>
               <div className="space-y-1">
@@ -209,10 +223,10 @@ export function WorkspacePage() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* KPI tháng */}
-        <div className="col-span-12 sm:col-span-6 lg:col-span-4">
+        <motion.div custom={4} initial="hidden" animate="visible" variants={cardVariants} className="col-span-12 sm:col-span-6 lg:col-span-4">
           <Card className="h-full">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -222,28 +236,28 @@ export function WorkspacePage() {
                 </CardTitle>
                 <Link
                   to="/stats"
-                  className="text-xs text-primary hover:underline flex items-center gap-1"
+                  className="text-sm font-medium text-primary hover:text-primary/80 inline-flex items-center gap-1"
                 >
                   Xem chi tiết <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-1">
+              <div className="stat-number mb-1">
                 {data?.monthlyKpi.ordersDelivered ?? 0}
               </div>
               <p className="text-xs text-muted-foreground mb-2">đơn đã giao</p>
-              <div className="text-lg font-semibold text-green-600">
+              <div className="text-lg font-semibold text-green-600 tabular-nums">
                 {formatVnd(data?.monthlyKpi.revenue ?? 0)}
               </div>
               <p className="text-xs text-muted-foreground">doanh thu tháng</p>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Low stock — admin/super_admin only */}
         {isAdminPlus && (
-          <div className="col-span-12 sm:col-span-6 lg:col-span-4">
+          <motion.div custom={5} initial="hidden" animate="visible" variants={cardVariants} className="col-span-12 sm:col-span-6 lg:col-span-4">
             <Card className="h-full">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
@@ -253,7 +267,7 @@ export function WorkspacePage() {
                   </CardTitle>
                   <Link
                     to="/inventory"
-                    className="text-xs text-primary hover:underline flex items-center gap-1"
+                    className="text-sm font-medium text-primary hover:text-primary/80 inline-flex items-center gap-1"
                   >
                     Xem tất cả <ArrowRight className="h-3 w-3" />
                   </Link>
@@ -271,7 +285,7 @@ export function WorkspacePage() {
                           {item.name ?? item.itemId}
                         </span>
                         <span className={cn(
-                          'font-semibold ml-2 shrink-0',
+                          'font-semibold ml-2 shrink-0 tabular-nums',
                           item.quantity === 0 ? 'text-red-600' : 'text-amber-600',
                         )}>
                           {item.quantity === 0 ? (
@@ -291,40 +305,40 @@ export function WorkspacePage() {
                 )}
               </CardContent>
             </Card>
-          </div>
+          </motion.div>
         )}
       </div>
 
       {/* Quick actions */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
           Thao tác nhanh
         </h2>
         <div className="flex flex-wrap gap-3">
           <Link
             to="/leads"
-            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-background px-4 py-2 text-sm font-medium hover:bg-card-alt transition-all duration-fast press"
           >
             <Plus className="h-4 w-4" />
             Lead mới
           </Link>
           <Link
             to="/quotes"
-            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-background px-4 py-2 text-sm font-medium hover:bg-card-alt transition-all duration-fast press"
           >
             <Plus className="h-4 w-4" />
             Báo giá mới
           </Link>
           <Link
             to="/orders"
-            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-background px-4 py-2 text-sm font-medium hover:bg-card-alt transition-all duration-fast press"
           >
             <Plus className="h-4 w-4" />
             Đơn hàng mới
           </Link>
           <Link
             to="/tasks"
-            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-background px-4 py-2 text-sm font-medium hover:bg-card-alt transition-all duration-fast press"
           >
             <Plus className="h-4 w-4" />
             Hoạt động mới

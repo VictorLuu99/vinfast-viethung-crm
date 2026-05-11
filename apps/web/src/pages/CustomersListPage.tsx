@@ -52,7 +52,7 @@ export function CustomersListPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg md:text-xl font-semibold flex items-center gap-2">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
           <Users className="h-5 w-5" /> Khách hàng
         </h1>
       </div>
@@ -93,7 +93,18 @@ export function CustomersListPage() {
         </select>
       </div>
 
-      {isLoading && <p className="text-muted-foreground text-sm">Đang tải...</p>}
+      {isLoading && (
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border bg-card px-3 py-3 animate-pulse">
+              <div className="h-4 flex-1 rounded bg-muted" />
+              <div className="h-4 w-24 rounded bg-muted" />
+              <div className="h-5 w-14 rounded-full bg-muted" />
+              <div className="h-4 w-20 rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
@@ -111,7 +122,7 @@ export function CustomersListPage() {
           </thead>
           <tbody>
             {customers.map((c) => (
-              <tr key={c.id} className="border-t hover:bg-muted/30">
+              <tr key={c.id} className="border-t hover:bg-muted/30 transition-colors duration-fast press cursor-pointer">
                 <td className="px-3 py-3 font-medium">{c.fullName ?? '—'}</td>
                 <td className="px-3 py-3 font-mono text-xs">{c.phone}</td>
                 <td className="px-3 py-3">

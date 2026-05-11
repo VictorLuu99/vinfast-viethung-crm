@@ -221,7 +221,7 @@ export function TasksPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg md:text-xl font-semibold flex items-center gap-2">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
           <CheckSquare className="h-5 w-5" /> Hoạt động
         </h1>
         {canWrite && (
@@ -238,11 +238,13 @@ export function TasksPage() {
           <button
             key={chip.value}
             onClick={() => setActiveFilter(chip.value)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={[
+              'rounded-full px-4 py-1.5 text-sm font-medium press',
+              'transition-all duration-fast ease-ios-out',
               activeFilter === chip.value
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
+                ? 'bg-primary text-primary-foreground shadow-sm scale-105'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80',
+            ].join(' ')}
           >
             {chip.label}
           </button>
@@ -293,7 +295,20 @@ export function TasksPage() {
         )}
       </div>
 
-      {isLoading && <p className="text-muted-foreground">Đang tải...</p>}
+      {isLoading && (
+        <div className="space-y-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-xl border bg-card p-4 animate-pulse">
+              <div className="h-9 w-9 shrink-0 rounded-lg bg-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-3/5 rounded bg-muted" />
+                <div className="h-3 w-2/5 rounded bg-muted" />
+              </div>
+              <div className="h-6 w-14 rounded-full bg-muted" />
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border bg-card">

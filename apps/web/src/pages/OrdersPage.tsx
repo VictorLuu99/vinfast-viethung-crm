@@ -43,6 +43,7 @@ interface Lead {
   branchId: string | null;
   assignedSaleId: string | null;
   status: string;
+  customer?: Customer | null;
 }
 
 interface Customer {
@@ -74,7 +75,11 @@ function useBranches() {
 function useLeads() {
   return useQuery({
     queryKey: ['leads', 'all-for-orders'],
-    queryFn: () => api.get<{ leads: Lead[] }>('/leads'),
+    queryFn: async () => {
+      // API returns { leads: [{ lead, customer }] } — flatten with customer attached.
+      const res = await api.get<{ leads: Array<{ lead: Lead; customer: Customer | null }> }>('/leads');
+      return { leads: res.leads.map((r) => ({ ...r.lead, customer: r.customer })) };
+    },
   });
 }
 
@@ -402,7 +407,7 @@ export function OrdersPage() {
   }
 
   function leadLabel(l: Lead): string {
-    const c = customerById.get(l.customerId);
+    const c = l.customer ?? customerById.get(l.customerId);
     return c ? `${c.fullName ?? c.phone} (${c.phone})` : l.id;
   }
 
@@ -425,7 +430,7 @@ export function OrdersPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg md:text-xl font-semibold flex items-center gap-2">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
           <ShoppingCart className="h-5 w-5" /> Đơn hàng
         </h1>
         {canWrite && (

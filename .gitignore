@@ -17,3 +17,7 @@ test-results/
 .turbo/
 *.tsbuildinfo
 .superpowers
+
+# Playwright MCP screenshots/snapshots (local debug artifacts)
+.playwright-mcp/
+/*.png
