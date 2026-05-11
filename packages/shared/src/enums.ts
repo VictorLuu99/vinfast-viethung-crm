@@ -61,3 +61,16 @@ export const LEAD_SOURCE_IDS = [
   'old_customer',
   'carry_over',
 ] as const;
+
+export const ITEM_TYPES = ['vehicle_variant', 'accessory'] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
+
+export const INVENTORY_REASONS = [
+  'manual_in',
+  'manual_out',
+  'transfer_in',
+  'transfer_out',
+  'sale',
+  'adjustment',
+] as const;
+export type InventoryReason = (typeof INVENTORY_REASONS)[number];

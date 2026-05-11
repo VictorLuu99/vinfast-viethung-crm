@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
 import { MissingTelegramBanner } from '@/components/MissingTelegramBanner';
+import { InstallPrompt } from '@/components/pwa/InstallPrompt';
+import { PushPermissionPrompt } from '@/components/pwa/PushPermissionPrompt';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -29,10 +31,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </>
         )}
 
-        <main className="flex-1 overflow-y-auto bg-muted/30 p-4 md:p-6 scrollbar-thin">
+        <main className="flex-1 overflow-y-auto bg-muted/30 p-4 md:p-6 scrollbar-thin safe-bottom safe-left safe-right">
           {children}
         </main>
       </div>
+      <InstallPrompt />
+      <PushPermissionPrompt />
     </div>
   );
 }

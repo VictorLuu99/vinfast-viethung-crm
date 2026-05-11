@@ -26,6 +26,28 @@ export interface LeadsServiceDeps {
   customersRepo: CustomersRepo;
   usersRepo: UsersRepo;
   appUrl?: string;
+  /** Optional push fan-out (Web Push channel parallel to Telegram). Tests omit this. */
+  pushService?: { notifyUser(userId: string, payload: { title: string; body: string; deepLinkUrl?: string; tag?: string }): Promise<void> };
+  /** Cloudflare ExecutionContext for fire-and-forget push fan-out. Optional in tests. */
+  executionCtx?: { waitUntil(promise: Promise<unknown>): void };
+}
+
+const STATUS_LABEL_VI: Record<string, string> = {
+  uncontacted: 'Chưa liên hệ',
+  new: 'Đã tiếp nhận',
+  no_answer: 'Không bắt máy',
+  considering: 'Đang cân nhắc',
+  visited: 'Đã ghé showroom',
+  closing: 'Đang chốt',
+  installment: 'Trả góp',
+  deposit: 'Đặt cọc',
+  waiting_stock: 'Chờ xe',
+  purchased: 'Đã chốt',
+  lost: 'Đã mất',
+};
+
+function statusLabel(status: string): string {
+  return STATUS_LABEL_VI[status] ?? status;
 }
 
 export interface CreateLeadResult {
@@ -47,7 +69,7 @@ export async function createLeadService(
   input: CreateLeadInput,
 ): Promise<CreateLeadResult> {
   if (!['super_admin', 'admin', 'marketing', 'sale'].includes(actor.role)) {
-    throw new BadRequestError('Not allowed to create leads');
+    throw new BadRequestError('Bạn không có quyền tạo lead');
   }
 
   // Sale creates leads for themselves — force assign + branch
@@ -69,11 +91,11 @@ export async function createLeadService(
   if (assignToSaleId && actor.role !== 'sale') {
     const sale = await deps.usersRepo.getById(assignToSaleId);
     if (!sale || sale.role !== 'sale' || !sale.active) {
-      throw new BadRequestError('Invalid assignee (must be an active sale)');
+      throw new BadRequestError('Sale không hợp lệ (phải là Sale đang hoạt động)');
     }
     branchId = branchId ?? sale.branchId;
     if (actor.role === 'admin' && actor.branchId !== sale.branchId) {
-      throw new BadRequestError('Admin cannot assign leads to sales outside own branch');
+      throw new BadRequestError('Admin không thể gán lead cho Sale ngoài chi nhánh của mình');
     }
   }
 
@@ -154,7 +176,7 @@ export async function createLeadService(
       type: 'assigned',
       toValue: JSON.stringify({ saleId: assignToSaleId }),
     });
-    const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
+    const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl, pushService: deps.pushService, executionCtx: deps.executionCtx };
     await emitLeadAssigned(ctx, lead, assignToSaleId);
   }
 
@@ -173,10 +195,10 @@ export async function assignLeadService(
 
   const sale = await deps.usersRepo.getById(saleId);
   if (!sale || sale.role !== 'sale' || !sale.active) {
-    throw new BadRequestError('Invalid sale');
+    throw new BadRequestError('Sale không hợp lệ');
   }
   if (actor.role === 'admin' && actor.branchId !== sale.branchId) {
-    throw new BadRequestError('Cannot assign to sale outside own branch');
+    throw new BadRequestError('Không thể gán cho Sale ngoài chi nhánh của mình');
   }
 
   const previousSaleId = lead.assignedSaleId;
@@ -198,7 +220,7 @@ export async function assignLeadService(
   });
 
   const updated = await deps.leadsRepo.getById(leadId);
-  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
+  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl, pushService: deps.pushService, executionCtx: deps.executionCtx };
   if (updated) await emitLeadAssigned(ctx, updated, saleId);
 }
 
@@ -207,13 +229,13 @@ export async function acceptLeadService(deps: LeadsServiceDeps, actor: AuthedUse
   if (!lead) throw new NotFoundError('Lead not found');
   // Only the assigned sale (or super_admin/admin of same branch) can accept
   if (actor.role === 'sale' && actor.id !== lead.assignedSaleId) {
-    throw new BadRequestError('Only the assigned sale can accept this lead');
+    throw new BadRequestError('Chỉ Sale được gán mới có thể tiếp nhận lead này');
   }
   if (actor.role === 'marketing') {
-    throw new BadRequestError('Marketing cannot accept leads');
+    throw new BadRequestError('Marketing không thể tiếp nhận lead');
   }
   if (lead.status !== 'uncontacted') {
-    throw new BadRequestError(`Lead is already in status '${lead.status}' — cannot accept`);
+    throw new BadRequestError(`Lead đã ở trạng thái '${statusLabel(lead.status)}' — không thể tiếp nhận`);
   }
 
   const now = Date.now();
@@ -245,16 +267,16 @@ export async function changeStatusService(
   assertCanChangeStatus(actor, lead);
 
   if (lead.status === newStatus) {
-    throw new BadRequestError('Lead is already in that status');
+    throw new BadRequestError('Lead đã ở trạng thái này');
   }
   if (lead.status === 'purchased' || lead.status === 'lost') {
-    throw new BadRequestError('Cannot change status of a closed lead');
+    throw new BadRequestError('Không thể đổi trạng thái lead đã đóng');
   }
   if (newStatus === 'purchased') {
-    throw new BadRequestError('Use /close-purchase to mark as purchased');
+    throw new BadRequestError('Dùng "Chốt xe" để chuyển sang đã mua');
   }
   if (newStatus === 'uncontacted') {
-    throw new BadRequestError('Cannot revert to uncontacted');
+    throw new BadRequestError('Không thể quay lại trạng thái Chưa liên hệ');
   }
 
   const now = Date.now();
@@ -385,10 +407,10 @@ export async function closePurchaseService(
   assertCanClosePurchase(actor, lead);
 
   if (lead.status === 'purchased') {
-    throw new ConflictError('Lead already purchased');
+    throw new ConflictError('Lead đã được chốt mua');
   }
   if (lead.status === 'lost') {
-    throw new BadRequestError('Cannot purchase a lost lead');
+    throw new BadRequestError('Không thể chốt mua lead đã mất');
   }
 
   const now = Date.now();
@@ -429,7 +451,7 @@ export async function closePurchaseService(
   });
 
   const updated = await deps.leadsRepo.getById(lead.id);
-  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl };
+  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl, pushService: deps.pushService, executionCtx: deps.executionCtx };
   if (updated) await emitLeadPurchased(ctx, updated);
 
   return updated!;

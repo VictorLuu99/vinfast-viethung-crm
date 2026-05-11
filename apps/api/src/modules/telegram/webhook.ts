@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
+import { telegramUpdateDedup } from '@crm/db';
 import type { CloudflareBindings, RequestContext } from '../../env.js';
-import { createDb } from '../../lib/db.js';
+import { createDb, type AppDb } from '../../lib/db.js';
 import { sendTelegramMessage, answerCallbackQuery } from '@crm/telegram/client';
 import { resolveTelegramUser, type TelegramUser } from './auth.js';
 import { parseCallback } from './router.js';
@@ -22,26 +23,31 @@ interface TelegramUpdate {
   };
 }
 
-// In-memory dedup (accept multi-isolate limitation per spec §8.1)
-const seenUpdateIds = new Set<number>();
-const DEDUP_CAPACITY = 100;
-
 /**
- * Reset in-memory update_id dedup. ONLY for test isolation — not for production use.
- * In production, duplicates across Workers isolate boundaries are tolerated per spec §8.1.
+ * No-op kept for backwards compatibility with existing tests that reset the
+ * previous in-memory dedup set. Dedup is now persisted in D1 and reseeded by
+ * setupTestApp on each test run, so no manual reset is required.
  */
 export function __resetWebhookDedup(): void {
-  seenUpdateIds.clear();
+  /* intentionally empty */
 }
 
-function markSeen(updateId: number): boolean {
-  if (seenUpdateIds.has(updateId)) return false;
-  if (seenUpdateIds.size >= DEDUP_CAPACITY) {
-    const first = seenUpdateIds.values().next().value;
-    if (first !== undefined) seenUpdateIds.delete(first);
-  }
-  seenUpdateIds.add(updateId);
-  return true;
+/**
+ * Claim an incoming Telegram update_id by inserting into `telegram_update_dedup`.
+ * Returns true if this isolate was the first to see this update_id, false if the
+ * update was already handled (Telegram retry or cross-isolate duplicate).
+ *
+ * Using INSERT ... ON CONFLICT DO NOTHING with a RETURNING clause lets us detect
+ * races atomically — the Worker that wins the insert gets a row back, losers get
+ * an empty result and skip dispatch.
+ */
+async function claimUpdate(db: AppDb, updateId: number): Promise<boolean> {
+  const inserted = await db
+    .insert(telegramUpdateDedup)
+    .values({ updateId, createdAt: Date.now() })
+    .onConflictDoNothing()
+    .returning({ updateId: telegramUpdateDedup.updateId });
+  return inserted.length > 0;
 }
 
 export const telegramWebhookRoutes = new Hono<{
@@ -105,8 +111,17 @@ telegramWebhookRoutes.post('/webhook', async (c) => {
     return c.json({ ok: true });
   }
 
-  if (update.update_id !== undefined && !markSeen(update.update_id)) {
-    return c.json({ ok: true }); // duplicate
+  if (update.update_id !== undefined) {
+    const db = createDb(c.env.DB);
+    try {
+      const claimed = await claimUpdate(db, update.update_id);
+      if (!claimed) return c.json({ ok: true }); // duplicate — another isolate already handled it
+    } catch (e) {
+      // If the dedup insert itself fails we log and still reply 200, so Telegram
+      // doesn't retry (retries would just widen the duplicate window).
+      console.error('[tg webhook dedup]', e);
+      return c.json({ ok: true });
+    }
   }
 
   try {

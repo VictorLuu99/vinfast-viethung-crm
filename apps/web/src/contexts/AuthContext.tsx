@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { unsubscribeFromPush } from '@/lib/push/subscription';
 
 export interface AuthUser {
   id: string;
@@ -10,6 +11,7 @@ export interface AuthUser {
   displayName: string;
   mustChangePassword: boolean;
   telegramChatId: string | null;
+  pushEnabled: boolean;
 }
 
 interface AuthContextValue {
@@ -54,6 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    // Best-effort push cleanup before clearing the session.
+    await unsubscribeFromPush().catch((e) => console.error('push cleanup on logout failed', e));
     await api.post('/auth/logout', {});
     setUser(null);
   }

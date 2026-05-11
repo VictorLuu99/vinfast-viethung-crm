@@ -16,7 +16,9 @@ export function ProtectedRoute({ children, allowMustChange }: Props) {
   }
 
   if (!user) {
-    return <Navigate to="/login" />;
+    const from = window.location.pathname + window.location.search;
+    const safeFrom = from && from !== '/' && from.startsWith('/') ? from : undefined;
+    return <Navigate to="/login" search={safeFrom ? { from: safeFrom } : undefined} />;
   }
 
   if (user.mustChangePassword && !allowMustChange) {

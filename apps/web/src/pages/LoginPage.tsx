@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAuth } from '@/hooks/useAuth';
 import { Eye, EyeOff } from 'lucide-react';
 import { ApiError } from '@/lib/api';
@@ -12,6 +12,9 @@ import logoSrc from '@/assets/logo.png';
 export function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
+  // `from` carries the deep-link path the user was trying to reach (set by ProtectedRoute).
+  const search = useSearch({ strict: false }) as { from?: string };
+  const from = search.from && search.from.startsWith('/') ? search.from : null;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,11 +25,14 @@ export function LoginPage() {
     if (user) {
       if (user.mustChangePassword) {
         navigate({ to: '/change-password' });
+      } else if (from) {
+        // Use a hard navigation so query strings & route params are preserved as-is.
+        window.location.replace(from);
       } else {
         navigate({ to: '/' });
       }
     }
-  }, [user, navigate]);
+  }, [user, navigate, from]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

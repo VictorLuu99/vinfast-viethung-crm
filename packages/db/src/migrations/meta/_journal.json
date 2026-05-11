@@ -36,6 +36,69 @@
       "when": 1776624267699,
       "tag": "0004_majestic_stardust",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1776674568900,
+      "tag": "0005_crazy_wasp",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1778216586045,
+      "tag": "0006_shiny_nehzno",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1778220260158,
+      "tag": "0007_slow_selene",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1778225105717,
+      "tag": "0008_red_the_leader",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1778228374005,
+      "tag": "0009_sparkling_wendigo",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1778231063703,
+      "tag": "0010_magenta_sunset_bain",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1778232098763,
+      "tag": "0011_organic_wildside",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1778232775204,
+      "tag": "0012_outstanding_wallow",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1778233930114,
+      "tag": "0013_nebulous_talos",
+      "breakpoints": true
     }
   ]
 }

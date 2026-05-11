@@ -1,6 +1,8 @@
 import { useLeaderboard } from '@/hooks/useReports';
+import { useProgress } from '@/hooks/useKpi';
 import { Card } from '@/components/ui/card';
 import { Trophy, Medal } from 'lucide-react';
+import { currentPeriod } from '@crm/shared';
 
 const RANK_COLORS = [
   'from-yellow-400 to-amber-500',
@@ -14,8 +16,26 @@ const RANK_BG = [
   'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200',
 ];
 
+function KpiBadge({ percent }: { percent: number | undefined }) {
+  if (percent === undefined) return <span className="text-xs text-muted-foreground">—</span>;
+  const color = percent >= 100 ? 'text-green-600' : percent >= 70 ? 'text-blue-600' : 'text-amber-500';
+  return (
+    <span className={`text-xs font-semibold ${color}`}>{percent}%</span>
+  );
+}
+
 export function LeaderboardPage() {
   const { data, isLoading } = useLeaderboard();
+  const { data: kpiData } = useProgress(currentPeriod(), 'sale');
+
+  // Build saleId → KPI orders_count percent map
+  const kpiMap = new Map<string, number>();
+  for (const item of kpiData?.progress ?? []) {
+    if (item.metric === 'orders_count') {
+      kpiMap.set(item.scopeId, item.percent);
+    }
+  }
+
   if (isLoading) return <p className="text-muted-foreground">Đang tải...</p>;
   const sales = data?.sales ?? [];
 
@@ -40,6 +60,9 @@ export function LeaderboardPage() {
               <div className="font-semibold truncate">{s.displayName}</div>
               <div className="text-lg font-bold text-green-600">{s.purchased} xe</div>
               <div className="text-sm text-muted-foreground">{s.closeRate}%</div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                KPI: <KpiBadge percent={kpiMap.get(s.saleId)} />
+              </div>
             </Card>
           ))}
         </div>
@@ -77,6 +100,7 @@ export function LeaderboardPage() {
               <th className="px-4 py-3 font-medium">Đã chốt</th>
               <th className="px-4 py-3 font-medium">Tỉ lệ</th>
               <th className="px-4 py-3 font-medium">Xếp hạng</th>
+              <th className="px-4 py-3 font-medium">% KPI</th>
             </tr>
           </thead>
           <tbody>
@@ -88,6 +112,9 @@ export function LeaderboardPage() {
                 <td className="px-4 py-3 text-green-600 font-semibold">{s.purchased}</td>
                 <td className="px-4 py-3">{s.closeRate}%</td>
                 <td className="px-4 py-3">{s.rank}</td>
+                <td className="px-4 py-3">
+                  <KpiBadge percent={kpiMap.get(s.saleId)} />
+                </td>
               </tr>
             ))}
           </tbody>

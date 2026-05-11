@@ -1,8 +1,8 @@
 import type { AppDb } from '../../lib/db.js';
 import type { LeadRow } from '@crm/db';
 import { createNotificationsRepo } from '../notifications/repo.js';
-import { users, branches, customers, leads, leadPurchases, vehicleModels, leadSources, systemSettings } from '@crm/db';
-import { eq, and, sql } from 'drizzle-orm';
+import { users, branches, customers, leads, leadPurchases, vehicleModels, leadSources, systemSettings, notificationLog } from '@crm/db';
+import { eq, and, sql, inArray } from 'drizzle-orm';
 import {
   formatLeadAssigned,
   formatLeadAssignedGroup,
@@ -18,6 +18,32 @@ export interface LeadEventContext {
   db: AppDb;
   actorId: string;
   appUrl?: string;
+  /** Cloudflare Workers ExecutionContext for fire-and-forget push fan-out. Optional in tests. */
+  executionCtx?: { waitUntil(promise: Promise<unknown>): void };
+  /** Push service. Optional in tests; defaults to no-op when absent. */
+  pushService?: { notifyUser(userId: string, payload: PushPayloadShape): Promise<void> };
+}
+
+interface PushPayloadShape {
+  title: string;
+  body: string;
+  deepLinkUrl?: string;
+  tag?: string;
+}
+
+function firePush(
+  ctx: LeadEventContext,
+  userId: string,
+  payload: PushPayloadShape,
+): void {
+  if (!ctx.pushService) return;
+  const promise = ctx.pushService.notifyUser(userId, payload);
+  if (ctx.executionCtx) {
+    ctx.executionCtx.waitUntil(promise);
+  } else {
+    // Tests: just await/swallow.
+    void promise.catch(() => {});
+  }
 }
 
 async function buildLeadInfo(db: AppDb, lead: LeadRow): Promise<LeadInfo> {
@@ -62,6 +88,14 @@ export async function emitLeadAssigned(
     });
   }
 
+  // Web Push to the assigned sale (parallel channel; best-effort).
+  firePush(ctx, assignedToUserId, {
+    title: 'Lead mới được giao',
+    body: `${leadInfo.customerName} — ${leadInfo.customerPhone}`,
+    deepLinkUrl: `/leads?id=${lead.id}`,
+    tag: `lead-assigned-${lead.id}`,
+  });
+
   // Branch group (if wired up) — short text, no inline keyboard (plain broadcast).
   if (lead.branchId) {
     const branch = await ctx.db.query.branches.findFirst({ where: eq(branches.id, lead.branchId) });
@@ -78,7 +112,30 @@ export async function emitLeadAssigned(
   }
 }
 
+const PURCHASE_CELEBRATION_TYPES = [
+  'purchase_celebration_cs',
+  'purchase_celebration_ceo',
+  'purchase_celebration_sale_dm',
+] as const;
+
 export async function emitLeadPurchased(ctx: LeadEventContext, lead: LeadRow): Promise<void> {
+  // Idempotency guard: D1 has no transactions, so two concurrent close-purchase
+  // calls (e.g. a Telegram update processed by two worker isolates) can both
+  // pass the status check in closePurchaseService and reach this point. If any
+  // purchase celebration notification already exists for this lead, skip — the
+  // first winner already queued the full set.
+  const existing = await ctx.db
+    .select({ id: notificationLog.id })
+    .from(notificationLog)
+    .where(
+      and(
+        eq(notificationLog.relatedLeadId, lead.id),
+        inArray(notificationLog.type, PURCHASE_CELEBRATION_TYPES as unknown as string[]),
+      ),
+    )
+    .limit(1);
+  if (existing.length > 0) return;
+
   const repo = createNotificationsRepo(ctx.db);
   const sale = lead.assignedSaleId
     ? await ctx.db.query.users.findFirst({ where: eq(users.id, lead.assignedSaleId) })
@@ -187,6 +244,16 @@ export async function emitLeadPurchased(ctx: LeadEventContext, lead: LeadRow): P
           ],
         ],
       },
+    });
+  }
+
+  // Web Push to the closing sale (parallel channel).
+  if (sale) {
+    firePush(ctx, sale.id, {
+      title: '🎉 Chúc mừng chốt đơn!',
+      body: `${leadInfo.customerName} — ${vehicle?.name ?? 'xe'}`,
+      deepLinkUrl: `/leads?id=${lead.id}`,
+      tag: `purchase-${lead.id}`,
     });
   }
 }

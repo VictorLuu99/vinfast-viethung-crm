@@ -18,7 +18,7 @@ export function TopBar({ onMenuToggle }: Props) {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-3 md:px-6">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-3 md:px-6 safe-top safe-left safe-right">
       <div className="flex items-center gap-2">
         <Button
           variant="ghost"

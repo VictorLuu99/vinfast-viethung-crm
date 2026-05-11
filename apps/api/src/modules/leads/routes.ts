@@ -16,6 +16,9 @@ import { createDb } from '../../lib/db.js';
 import { createLeadsRepo } from './repo.js';
 import { createCustomersRepo } from '../customers/repo.js';
 import { createUsersRepo } from '../users/repo.js';
+import { createPushService } from '../push/service.js';
+import { createSender } from '../push/sender.js';
+import type { Context } from 'hono';
 import {
   createLeadService,
   assignLeadService,
@@ -37,14 +40,30 @@ export const leadsRoutes = new Hono<{
 
 leadsRoutes.use('*', requireAuth);
 
-function deps(c: { env: CloudflareBindings }) {
+function deps(c: Context<{ Bindings: CloudflareBindings; Variables: RequestContext }>) {
   const db = createDb(c.env.DB);
+  // Push fan-out is best-effort; if VAPID isn't configured (e.g., tests), skip the channel entirely.
+  const pushService = c.env.VAPID_PUBLIC_KEY
+    ? createPushService({
+        db,
+        sender: createSender({
+          vapidPublicKey: c.env.VAPID_PUBLIC_KEY,
+          vapidPrivateKey: c.env.VAPID_PRIVATE_KEY,
+          vapidSubject: c.env.VAPID_SUBJECT,
+        }),
+      })
+    : undefined;
+  // c.executionCtx throws when running outside a Workers runtime (e.g., unit tests).
+  let executionCtx: { waitUntil(p: Promise<unknown>): void } | undefined;
+  try { executionCtx = c.executionCtx; } catch { /* not available in tests */ }
   return {
     db,
     leadsRepo: createLeadsRepo(db),
     customersRepo: createCustomersRepo(db),
     usersRepo: createUsersRepo(db),
     appUrl: c.env.APP_URL,
+    pushService,
+    executionCtx,
   };
 }
 

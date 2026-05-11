@@ -12,6 +12,17 @@ import {
   Car,
   X,
   BarChart3,
+  Boxes,
+  Package,
+  ArrowRightLeft,
+  History,
+  Tag,
+  FileText,
+  ShoppingCart,
+  CheckSquare,
+  LayoutDashboard,
+  Target,
+  FileBarChart,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -20,6 +31,7 @@ import logoSrc from '@/assets/logo.png';
 interface NavItem {
   to:
     | '/'
+    | '/dashboard'
     | '/leads'
     | '/follow-up'
     | '/leaderboard'
@@ -29,7 +41,18 @@ interface NavItem {
     | '/admin/branches'
     | '/admin/settings'
     | '/admin/vehicle-models'
-    | '/guide';
+    | '/admin/accessories'
+    | '/inventory'
+    | '/inventory/transfers'
+    | '/inventory/movements'
+    | '/guide'
+    | '/admin/price-policies'
+    | '/quotes'
+    | '/orders'
+    | '/tasks'
+    | '/customers'
+    | '/kpi'
+    | '/reports';
   label: string;
   icon: typeof Home;
   roles: Array<'super_admin' | 'admin' | 'marketing' | 'sale'>;
@@ -39,6 +62,34 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: '/', label: 'Tổng quan', icon: Home, roles: ['super_admin', 'admin', 'marketing', 'sale'], group: 'main' },
   { to: '/leads', label: 'Lead', icon: List, roles: ['super_admin', 'admin', 'marketing', 'sale'], group: 'main' },
+  {
+    to: '/quotes',
+    label: 'Báo giá',
+    icon: FileText,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
+  {
+    to: '/orders',
+    label: 'Đơn hàng',
+    icon: ShoppingCart,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
+  {
+    to: '/tasks',
+    label: 'Hoạt động',
+    icon: CheckSquare,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
+  {
+    to: '/customers',
+    label: 'Khách hàng',
+    icon: Users,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
   {
     to: '/follow-up',
     label: 'Cần chăm sóc',
@@ -54,10 +105,31 @@ const NAV: NavItem[] = [
     group: 'main',
   },
   {
+    to: '/kpi',
+    label: 'KPI',
+    icon: Target,
+    roles: ['super_admin', 'admin', 'sale'],
+    group: 'main',
+  },
+  {
     to: '/stats',
     label: 'Thống kê',
     icon: BarChart3,
     roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
+  {
+    to: '/dashboard',
+    label: 'Báo cáo tổng quan',
+    icon: LayoutDashboard,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'main',
+  },
+  {
+    to: '/reports',
+    label: 'Báo cáo chi tiết',
+    icon: FileBarChart,
+    roles: ['super_admin', 'admin', 'sale'],
     group: 'main',
   },
   {
@@ -73,6 +145,41 @@ const NAV: NavItem[] = [
     to: '/admin/vehicle-models',
     label: 'Dòng xe',
     icon: Car,
+    roles: ['super_admin', 'admin'],
+    group: 'admin',
+  },
+  {
+    to: '/admin/accessories',
+    label: 'Phụ kiện',
+    icon: Package,
+    roles: ['super_admin', 'admin'],
+    group: 'admin',
+  },
+  {
+    to: '/inventory',
+    label: 'Tồn kho',
+    icon: Boxes,
+    roles: ['super_admin', 'admin', 'marketing', 'sale'],
+    group: 'admin',
+  },
+  {
+    to: '/inventory/transfers',
+    label: 'Phiếu chuyển',
+    icon: ArrowRightLeft,
+    roles: ['super_admin', 'admin'],
+    group: 'admin',
+  },
+  {
+    to: '/inventory/movements',
+    label: 'Lịch sử kho',
+    icon: History,
+    roles: ['super_admin', 'admin'],
+    group: 'admin',
+  },
+  {
+    to: '/admin/price-policies',
+    label: 'Chính sách giá',
+    icon: Tag,
     roles: ['super_admin', 'admin'],
     group: 'admin',
   },

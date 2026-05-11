@@ -52,6 +52,7 @@ authRoutes.get('/me', requireAuth, async (c) => {
       displayName: row.displayName,
       mustChangePassword: row.mustChangePassword,
       telegramChatId: row.telegramChatId,
+      pushEnabled: row.pushEnabled,
     },
   });
 });

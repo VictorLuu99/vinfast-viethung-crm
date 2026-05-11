@@ -201,8 +201,8 @@ describe('lead action callbacks (l.acc / l.st / l.pr)', () => {
     expect(texts.length).toBeGreaterThan(0);
     const hasError = texts.some(
       (t: string) =>
-        t.includes('closed') ||
-        t.includes('Cannot') ||
+        t.includes('đã đóng') ||
+        t.includes('Không thể') ||
         t.includes('Có lỗi') ||
         t.toLowerCase().includes('lead'),
     );

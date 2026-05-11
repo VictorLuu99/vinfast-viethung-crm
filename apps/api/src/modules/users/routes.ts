@@ -66,6 +66,16 @@ usersRoutes.patch('/:id', requireRole('super_admin', 'admin'), async (c) => {
   return c.json({ ok: true });
 });
 
+const togglePushSchema = z.object({ enabled: z.boolean() });
+usersRoutes.patch('/me/push-enabled', async (c) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const actor = getUser(c as any);
+  const { enabled } = togglePushSchema.parse(await c.req.json());
+  const repo = createUsersRepo(createDb(c.env.DB));
+  await repo.update(actor.id, { pushEnabled: enabled });
+  return c.json({ ok: true });
+});
+
 usersRoutes.post('/:id/reset-password', requireRole('super_admin', 'admin'), async (c) => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const actor = getUser(c as any);

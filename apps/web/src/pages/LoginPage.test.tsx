@@ -42,6 +42,7 @@ vi.mock('@/hooks/useAuth', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
+  useSearch: () => ({}),
 }));
 
 describe('LoginPage', () => {

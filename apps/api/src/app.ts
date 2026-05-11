@@ -11,6 +11,13 @@ import { leadsRoutes } from './modules/leads/routes.js';
 import { reportsRoutes } from './modules/reports/routes.js';
 import { catalogRoutes } from './modules/catalog/routes.js';
 import { telegramWebhookRoutes } from './modules/telegram/webhook.js';
+import { inventoryRoutes } from './modules/inventory/routes.js';
+import { pricePoliciesRoutes } from './modules/price-policies/routes.js';
+import { quotesRoutes } from './modules/quotes/routes.js';
+import { ordersRoutes } from './modules/orders/routes.js';
+import { tasksRoutes } from './modules/tasks/routes.js';
+import { pushRoutes } from './modules/push/routes.js';
+import { kpiRoutes } from './modules/kpi/routes.js';
 
 export function createApp() {
   const app = new Hono<{ Bindings: CloudflareBindings; Variables: RequestContext }>();
@@ -39,7 +46,14 @@ export function createApp() {
   app.route('/api/v1/customers', customersRoutes);
   app.route('/api/v1/leads', leadsRoutes);
   app.route('/api/v1/reports', reportsRoutes);
+  app.route('/api/v1/push', pushRoutes);
   app.route('/api/v1/telegram', telegramWebhookRoutes); // before catalog — no auth required
+  app.route('/api/v1/inventory', inventoryRoutes);
+  app.route('/api/v1/price-policies', pricePoliciesRoutes);
+  app.route('/api/v1/quotes', quotesRoutes);
+  app.route('/api/v1/orders', ordersRoutes);
+  app.route('/api/v1/tasks', tasksRoutes);
+  app.route('/api/v1/kpi', kpiRoutes);
   app.route('/api/v1', catalogRoutes);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Route not found' } }, 404));
