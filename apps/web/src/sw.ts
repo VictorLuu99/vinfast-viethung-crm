@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { StaleWhileRevalidate } from 'workbox-strategies';
 
@@ -10,16 +10,16 @@ declare const self: ServiceWorkerGlobalScope & {
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// SPA navigation fallback (excluding /api so API requests always go to network)
+// SPA navigation fallback (excluding /api so API requests always go to network).
+// Use Workbox's precache-bound handler: it resolves the revisioned precache entry
+// for /index.html and serves it straight from the cache. Hand-rolling cache.match()
+// missed the `?__WB_REVISION__=...` key, then fell back to fetch('/index.html'),
+// which Cloudflare Pages 308-redirects to '/' — and a redirected response is illegal
+// for a navigation request, producing net::ERR_FAILED on every non-root reload.
 registerRoute(
-  new NavigationRoute(
-    async () => {
-      const cache = await caches.open('workbox-precache-v2-' + self.registration.scope);
-      const response = await cache.match('/index.html');
-      return response ?? fetch('/index.html');
-    },
-    { denylist: [/^\/api\//] },
-  ),
+  new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+    denylist: [/^\/api\//],
+  }),
 );
 
 // Image cache — stale-while-revalidate
