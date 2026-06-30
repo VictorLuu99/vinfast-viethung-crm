@@ -67,3 +67,9 @@ API uses `AppError` class caught by `errorHandler` middleware. Web uses `ApiErro
 - Web proxy: Vite proxies `/api` to `http://localhost:8787` in dev
 - Schema changes: edit `packages/db/src/schema.ts` → `pnpm db:generate` → `pnpm db:migrate:local`
 - Shared types/schemas go in `packages/shared`, not duplicated between API and web
+
+## Branching & Deploy
+
+- **Always work on `main`.** Do feature work directly on `main` and merge any branch back into `main` before deploying — never leave work stranded on a side branch.
+- Cloudflare Pages publishes the **production** site only from `main`; running `deploy:web` while on another branch publishes to a **preview** URL (e.g. `feat-xyz.crm-vfvh.pages.dev`), not the live site. Deploy must run from `main`.
+- After a schema change, apply the new migration to **remote** D1 (`wrangler d1 migrations apply crm_vfvh --remote`) before/with the deploy, or the deployed worker breaks on the missing column.
