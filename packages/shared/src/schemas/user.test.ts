@@ -10,12 +10,9 @@ const base = {
 };
 
 describe('createUserInputSchema telegramChatId', () => {
-  it('rejects sale without chatId', () => {
+  it('accepts sale without chatId (telegram is optional)', () => {
     const r = createUserInputSchema.safeParse({ ...base, role: 'sale', branchId: 'br1' });
-    expect(r.success).toBe(false);
-    if (!r.success) {
-      expect(JSON.stringify(r.error.issues)).toContain('Telegram');
-    }
+    expect(r.success).toBe(true);
   });
 
   it('accepts sale with chatId', () => {
@@ -28,9 +25,9 @@ describe('createUserInputSchema telegramChatId', () => {
     expect(r.success).toBe(true);
   });
 
-  it('rejects marketing without chatId', () => {
+  it('accepts marketing without chatId (telegram is optional)', () => {
     const r = createUserInputSchema.safeParse({ ...base, role: 'marketing', branchId: null });
-    expect(r.success).toBe(false);
+    expect(r.success).toBe(true);
   });
 
   it('accepts marketing with chatId', () => {
@@ -53,7 +50,7 @@ describe('createUserInputSchema telegramChatId', () => {
     expect(r.success).toBe(true);
   });
 
-  it('rejects invalid chatId format (letters)', () => {
+  it('rejects invalid chatId format (letters) when provided', () => {
     const r = createUserInputSchema.safeParse({
       ...base,
       role: 'sale',
@@ -63,7 +60,7 @@ describe('createUserInputSchema telegramChatId', () => {
     expect(r.success).toBe(false);
   });
 
-  it('rejects too-short chatId (< 6 digits)', () => {
+  it('rejects too-short chatId (< 6 digits) when provided', () => {
     const r = createUserInputSchema.safeParse({
       ...base,
       role: 'sale',

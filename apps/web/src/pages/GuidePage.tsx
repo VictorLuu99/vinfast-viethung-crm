@@ -39,7 +39,7 @@ function GuideOnboarding() {
             <ul className="list-disc ml-5 mt-1 space-y-1">
               <li><strong>Họ tên:</strong> VD: Chị Linh</li>
               <li><strong>Username:</strong> VD: linh.cs5 (chỉ dùng chữ thường, số, dấu chấm)</li>
-              <li><strong>Mật khẩu:</strong> Đặt mật khẩu ban đầu (tối thiểu 6 ký tự). Nhân viên sẽ phải đổi khi đăng nhập lần đầu.</li>
+              <li><strong>Mật khẩu:</strong> Mặc định là <strong>1111</strong> (có thể đổi). Nhân viên sẽ phải đổi khi đăng nhập lần đầu.</li>
               <li><strong>Vai trò:</strong> Chọn Admin / Marketing / Sale</li>
               <li><strong>Cơ sở:</strong> Chọn CS1-CS6 (bắt buộc với Admin và Sale, bỏ trống với Marketing)</li>
             </ul>

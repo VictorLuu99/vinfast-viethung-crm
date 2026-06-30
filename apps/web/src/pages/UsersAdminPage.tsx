@@ -22,9 +22,12 @@ interface UserRow {
   mustChangePassword: boolean;
 }
 
+// Telegram is only used by marketing (sale no longer logs in / receives notifications).
 function isMissingTelegram(u: Pick<UserRow, 'role' | 'telegramChatId'>) {
-  return (u.role === 'sale' || u.role === 'marketing') && !u.telegramChatId;
+  return u.role === 'marketing' && !u.telegramChatId;
 }
+
+const DEFAULT_PASSWORD = '1111';
 
 function useBranches() {
   return useQuery({
@@ -92,7 +95,7 @@ export function UsersAdminPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(DEFAULT_PASSWORD);
   const [fullName, setFullName] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<string>('sale');
@@ -101,15 +104,11 @@ export function UsersAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
-  const telegramRequired = role === 'sale' || role === 'marketing';
+  // Telegram is optional for everyone now; only validate format when a value is entered.
   const telegramChatIdTrim = telegramChatId.trim();
   const telegramChatIdValid =
-    telegramChatIdTrim === '' ? !telegramRequired : /^\d{6,15}$/.test(telegramChatIdTrim);
-  const telegramError = !telegramChatIdValid
-    ? telegramRequired && telegramChatIdTrim === ''
-      ? 'Telegram Chat ID bắt buộc với vai trò sale và marketing'
-      : 'Chat ID phải là số từ 6 đến 15 chữ số'
-    : null;
+    telegramChatIdTrim === '' ? true : /^\d{6,15}$/.test(telegramChatIdTrim);
+  const telegramError = !telegramChatIdValid ? 'Chat ID phải là số từ 6 đến 15 chữ số' : null;
 
   const createMut = useMutation({
     mutationFn: (data: any) => api.post('/users', data),
@@ -139,7 +138,7 @@ export function UsersAdminPage() {
 
   function resetForm() {
     setUsername('');
-    setPassword('');
+    setPassword(DEFAULT_PASSWORD);
     setFullName('');
     setDisplayName('');
     setRole('sale');
@@ -175,8 +174,8 @@ export function UsersAdminPage() {
   const users = usersData?.users ?? [];
 
   function handleResetPw(u: UserRow) {
-    const pw = prompt('Mật khẩu mới:');
-    if (pw && pw.length >= 6) resetPwMut.mutate({ id: u.id, newPassword: pw });
+    const pw = prompt('Mật khẩu mới:', DEFAULT_PASSWORD);
+    if (pw && pw.length >= 4) resetPwMut.mutate({ id: u.id, newPassword: pw });
   }
 
   function handleArchive(u: UserRow) {
@@ -202,9 +201,9 @@ export function UsersAdminPage() {
               <div><Label>Họ tên *</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
               <div><Label>Username *</Label><Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="vd: linh.cs5" /></div>
               <div>
-                <Label>Mật khẩu *</Label>
+                <Label>Mật khẩu * <span className="text-xs font-normal text-muted-foreground">(mặc định 1111)</span></Label>
                 <div className="relative">
-                  <Input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="viethung2026" />
+                  <Input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="1111" />
                   <button
                     type="button"
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
@@ -233,7 +232,7 @@ export function UsersAdminPage() {
               )}
               <div>
                 <Label>
-                  Telegram Chat ID{telegramRequired && <span className="text-destructive"> *</span>}
+                  Telegram Chat ID <span className="text-xs font-normal text-muted-foreground">(tuỳ chọn)</span>
                 </Label>
                 <Input
                   value={telegramChatId}

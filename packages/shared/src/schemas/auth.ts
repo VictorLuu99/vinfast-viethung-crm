@@ -6,7 +6,8 @@ export const usernameSchema = z
   .max(32)
   .regex(/^[a-z0-9._]+$/, 'Username must be lowercase a-z, 0-9, dot, underscore');
 
-export const passwordSchema = z.string().min(6).max(128);
+// Min 4 so admins can pre-create accounts with the default password "1111".
+export const passwordSchema = z.string().min(4).max(128);
 
 export const loginInputSchema = z.object({
   username: usernameSchema,

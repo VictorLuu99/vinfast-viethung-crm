@@ -22,4 +22,6 @@ APP_URL = "https://app.vinfastviethung.com"
 # 0 1 Mon = 8:00 VN weekly report
 # 0 1 1st = 8:00 VN monthly report
 [triggers]
-crons = ["*/5 * * * *", "*/15 * * * *", "0 1 * * *", "0 1 * * 1", "0 1 1 * *"]
+# Cron triggers disabled (giữ lại để bật lại khi cần):
+# crons = ["*/5 * * * *", "*/15 * * * *", "0 1 * * *", "0 1 * * 1", "0 1 1 * *"]
+crons = []
