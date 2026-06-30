@@ -68,6 +68,10 @@ API uses `AppError` class caught by `errorHandler` middleware. Web uses `ApiErro
 - Schema changes: edit `packages/db/src/schema.ts` → `pnpm db:generate` → `pnpm db:migrate:local`
 - Shared types/schemas go in `packages/shared`, not duplicated between API and web
 
+## Workflow
+
+- **Do not run the test suite by default.** Skip `pnpm test` / vitest to save time and tokens — rely on `pnpm typecheck` (and `pnpm lint` when relevant) to validate changes. Only run tests when the user explicitly asks. Still write/update tests alongside code changes; just don't execute them as part of the normal loop.
+
 ## Branching & Deploy
 
 - **Always work on `main`.** Do feature work directly on `main` and merge any branch back into `main` before deploying — never leave work stranded on a side branch.
