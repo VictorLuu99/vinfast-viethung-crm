@@ -296,6 +296,20 @@ export function ImportLeadsDialog() {
     if (fileRef.current) fileRef.current.value = '';
   }
 
+  // Inline edit of a preview row — lets the user fill missing/incorrect values (esp. phone)
+  // before importing. Re-derives the client-side "missing phone" error after each change.
+  function updateRow(i: number, field: 'phone' | 'fullName' | 'area', value: string) {
+    setRows((prev) => {
+      const next = [...prev];
+      const row = { ...next[i]! };
+      if (field === 'phone') row.phone = value;
+      else row[field] = value || null;
+      row._error = row.phone.trim() ? undefined : 'Thiếu SĐT';
+      next[i] = row;
+      return next;
+    });
+  }
+
   const validCount = rows.filter((r) => !r._error).length;
   const errorCount = rows.filter((r) => r._error).length;
   const missingSale = !isSale && rows.some((r, i) => !r._error && !rowSaleIds[i]);
@@ -314,7 +328,7 @@ export function ImportLeadsDialog() {
       <DialogTrigger asChild>
         <Button variant="outline">Import Excel</Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-6xl sm:max-w-[92vw] max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Import Lead từ Excel/CSV</DialogTitle>
         </DialogHeader>
@@ -372,9 +386,9 @@ export function ImportLeadsDialog() {
                   <span className="text-muted-foreground">Tổng: {rows.length} dòng</span>
                 </div>
 
-                <div className="overflow-x-auto rounded-md border max-h-72">
+                <div className="overflow-auto rounded-md border max-h-[60vh]">
                   <table className="w-full text-xs">
-                    <thead className="bg-muted/50 text-left sticky top-0">
+                    <thead className="bg-muted/50 text-left sticky top-0 z-10">
                       <tr>
                         <th className="px-2 py-1">#</th>
                         <th className="px-2 py-1">SĐT</th>
@@ -389,14 +403,35 @@ export function ImportLeadsDialog() {
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.slice(0, 100).map((r, i) => {
+                      {rows.map((r, i) => {
                         const d = derived[i]!;
                         return (
                           <tr key={i} className={r._error ? 'bg-red-50' : 'border-t'}>
                             <td className="px-2 py-1">{i + 1}</td>
-                            <td className="px-2 py-1 font-mono">{r.phone}</td>
-                            <td className="px-2 py-1">{r.fullName ?? '—'}</td>
-                            <td className="px-2 py-1">{r.area ?? '—'}</td>
+                            <td className="px-1 py-0.5">
+                              <input
+                                value={r.phone}
+                                onChange={(e) => updateRow(i, 'phone', e.target.value)}
+                                className={`w-28 rounded border px-1 py-0.5 font-mono text-xs ${r._error ? 'border-red-400' : ''}`}
+                                placeholder="SĐT"
+                              />
+                            </td>
+                            <td className="px-1 py-0.5">
+                              <input
+                                value={r.fullName ?? ''}
+                                onChange={(e) => updateRow(i, 'fullName', e.target.value)}
+                                className="w-28 rounded border px-1 py-0.5 text-xs"
+                                placeholder="Họ tên"
+                              />
+                            </td>
+                            <td className="px-1 py-0.5">
+                              <input
+                                value={r.area ?? ''}
+                                onChange={(e) => updateRow(i, 'area', e.target.value)}
+                                className="w-24 rounded border px-1 py-0.5 text-xs"
+                                placeholder="Khu vực"
+                              />
+                            </td>
                             <td className="px-2 py-1">{vehicleLabel(d)}</td>
                             <td className="px-2 py-1">
                               {d.status ? (
@@ -451,9 +486,6 @@ export function ImportLeadsDialog() {
                       })}
                     </tbody>
                   </table>
-                  {rows.length > 100 && (
-                    <p className="p-2 text-xs text-muted-foreground">...và {rows.length - 100} dòng nữa</p>
-                  )}
                 </div>
 
                 <Button

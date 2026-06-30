@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { clientsClaim } from 'workbox-core';
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { StaleWhileRevalidate } from 'workbox-strategies';
@@ -9,6 +10,9 @@ declare const self: ServiceWorkerGlobalScope & {
 
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
+// Once the user accepts the "Có bản mới" prompt (which posts SKIP_WAITING), take control of
+// all open tabs immediately so the refreshed app is served without a manual cache clear.
+clientsClaim();
 
 // SPA navigation fallback (excluding /api so API requests always go to network).
 // Use Workbox's precache-bound handler: it resolves the revisioned precache entry
