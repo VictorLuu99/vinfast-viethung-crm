@@ -14,14 +14,19 @@ migrations_dir = "../../packages/db/src/migrations"
 [vars]
 ENVIRONMENT = "production"
 APP_URL = "https://app.vinfastviethung.com"
+# "false" = pause all Telegram-notification cron work (dispatch, task reminders,
+# stale/hot lead alerts, reports) while keeping DB-maintenance crons running.
+# Set to "true" (or remove) to re-enable Telegram notifications.
+TELEGRAM_NOTIFICATIONS_ENABLED = "false"
 
 # Cron triggers (UTC times; VN = UTC+7):
-# */5  = dispatch pending notifications
-# */15 = check stale leads (24h + hot 3d)
-# 0 1  = 8:00 VN daily report
-# 0 1 Mon = 8:00 VN weekly report
-# 0 1 1st = 8:00 VN monthly report
+# */5  = dispatch pending notifications (Telegram) + session cleanup, task overdue, maintenance tasks (DB)
+# */15 = stale/hot lead alerts (Telegram) + expire quotes, cancel stale draft orders (DB)
+# 0 1     = 8:00 VN daily report (Telegram-only — kept disabled)
+# 0 1 Mon = 8:00 VN weekly report (Telegram-only — kept disabled)
+# 0 1 1st = 8:00 VN monthly report (Telegram-only — kept disabled)
+# Telegram parts are gated by TELEGRAM_NOTIFICATIONS_ENABLED above; */5 and */15
+# stay scheduled so DB-maintenance keeps running. Report crons are removed since
+# they do Telegram-only work.
 [triggers]
-# Cron triggers disabled (giữ lại để bật lại khi cần):
-# crons = ["*/5 * * * *", "*/15 * * * *", "0 1 * * *", "0 1 * * 1", "0 1 1 * *"]
-crons = []
+crons = ["*/5 * * * *", "*/15 * * * *"]

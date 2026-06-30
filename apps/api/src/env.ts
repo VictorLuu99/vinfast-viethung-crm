@@ -10,6 +10,12 @@ export interface CloudflareBindings {
   VAPID_PUBLIC_KEY: string;
   VAPID_PRIVATE_KEY: string;
   VAPID_SUBJECT: string;
+  /**
+   * Set to "false" to pause all Telegram-notification cron work (dispatch,
+   * task reminders, stale/hot lead alerts, daily/weekly/monthly reports) while
+   * keeping DB-maintenance cron work running. Unset/any other value = enabled.
+   */
+  TELEGRAM_NOTIFICATIONS_ENABLED?: string;
 }
 
 export interface AuthedUser {
