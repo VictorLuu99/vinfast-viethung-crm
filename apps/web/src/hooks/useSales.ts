@@ -15,3 +15,18 @@ export function useSalesWithLoad() {
     staleTime: 30_000,
   });
 }
+
+export interface MarketingUser {
+  id: string;
+  displayName: string;
+  branchId: string | null;
+}
+
+/** Active marketing users — for the "MKT phụ trách" selector. */
+export function useMarketingUsers() {
+  return useQuery({
+    queryKey: ['users', 'marketing'],
+    queryFn: () => api.get<{ users: MarketingUser[] }>('/users?role=marketing&active=true'),
+    staleTime: 60_000,
+  });
+}

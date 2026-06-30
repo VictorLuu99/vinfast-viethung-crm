@@ -1,13 +1,22 @@
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { STATUS_LABELS } from './status';
+import { useMarketingUsers } from '@/hooks/useSales';
 
 interface Props {
-  value: { status?: string; priority?: string; q?: string; unassigned?: boolean };
+  value: {
+    status?: string;
+    priority?: string;
+    q?: string;
+    unassigned?: boolean;
+    mktId?: string;
+    shift?: string;
+  };
   onChange: (v: Props['value']) => void;
 }
 
 export function LeadFilters({ value, onChange }: Props) {
+  const marketing = useMarketingUsers();
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="flex gap-2 flex-1 min-w-0">
@@ -42,6 +51,27 @@ export function LeadFilters({ value, onChange }: Props) {
         >
           <option value="">Tất cả Sale</option>
           <option value="unassigned">Chưa gán</option>
+        </select>
+        <select
+          className="flex-1 sm:flex-none sm:w-auto rounded-lg border bg-background px-3 py-2 text-sm"
+          value={value.mktId ?? ''}
+          onChange={(e) => onChange({ ...value, mktId: e.target.value || undefined })}
+        >
+          <option value="">Tất cả MKT</option>
+          {(marketing.data?.users ?? []).map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.displayName}
+            </option>
+          ))}
+        </select>
+        <select
+          className="flex-1 sm:flex-none sm:w-auto rounded-lg border bg-background px-3 py-2 text-sm"
+          value={value.shift ?? ''}
+          onChange={(e) => onChange({ ...value, shift: e.target.value || undefined })}
+        >
+          <option value="">Tất cả ca</option>
+          <option value="day">Ca ngày</option>
+          <option value="night">Ca tối</option>
         </select>
       </div>
       <div className="relative sm:w-60">

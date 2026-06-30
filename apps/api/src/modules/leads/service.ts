@@ -18,6 +18,7 @@ import type {
   CreateLeadInput,
   ClosePurchaseInput,
   ListLeadsQuery,
+  UpdateLeadInfoInput,
 } from '@crm/shared/schemas';
 import type { AuthedUser } from '../../env.js';
 
@@ -28,7 +29,12 @@ export interface LeadsServiceDeps {
   usersRepo: UsersRepo;
   appUrl?: string;
   /** Optional push fan-out (Web Push channel parallel to Telegram). Tests omit this. */
-  pushService?: { notifyUser(userId: string, payload: { title: string; body: string; deepLinkUrl?: string; tag?: string }): Promise<void> };
+  pushService?: {
+    notifyUser(
+      userId: string,
+      payload: { title: string; body: string; deepLinkUrl?: string; tag?: string },
+    ): Promise<void>;
+  };
   /** Cloudflare ExecutionContext for fire-and-forget push fan-out. Optional in tests. */
   executionCtx?: { waitUntil(promise: Promise<unknown>): void };
 }
@@ -49,6 +55,22 @@ const STATUS_LABEL_VI: Record<string, string> = {
 
 function statusLabel(status: string): string {
   return STATUS_LABEL_VI[status] ?? status;
+}
+
+/**
+ * Validate that a given userId is an active marketing user (or null to clear).
+ * Returns the resolved displayName for activity logging. Throws on invalid id.
+ */
+async function resolveMkt(
+  deps: LeadsServiceDeps,
+  mktId: string | null,
+): Promise<{ id: string | null; name: string | null }> {
+  if (!mktId) return { id: null, name: null };
+  const mkt = await deps.usersRepo.getById(mktId);
+  if (!mkt || mkt.role !== 'marketing' || !mkt.active) {
+    throw new BadRequestError('MKT phụ trách không hợp lệ (phải là Marketing đang hoạt động)');
+  }
+  return { id: mkt.id, name: mkt.displayName };
 }
 
 export interface CreateLeadResult {
@@ -84,6 +106,12 @@ export async function createLeadService(
   if (!assignToSaleId) {
     throw new BadRequestError('Lead phải được gán cho một Sale');
   }
+
+  // Validate MKT phụ trách (sale-created leads cannot self-assign an MKT).
+  const mkt =
+    actor.role === 'sale'
+      ? { id: null, name: null }
+      : await resolveMkt(deps, input.assignedMktId ?? null);
 
   const now = Date.now();
 
@@ -148,9 +176,11 @@ export async function createLeadService(
     customerId: customer.id,
     branchId,
     assignedSaleId: assignToSaleId,
+    assignedMktId: mkt.id,
     sourceId: input.sourceId,
     status,
     priority: input.priority,
+    shift: input.shift,
     receivedAt: ts.receivedAt,
     assignedAt: ts.assignedAt,
     acceptedAt: ts.acceptedAt,
@@ -193,8 +223,24 @@ export async function createLeadService(
       type: 'assigned',
       toValue: JSON.stringify({ saleId: assignToSaleId }),
     });
-    const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl, pushService: deps.pushService, executionCtx: deps.executionCtx };
+    const ctx: LeadEventContext = {
+      db: deps.db,
+      actorId: actor.id,
+      appUrl: deps.appUrl,
+      pushService: deps.pushService,
+      executionCtx: deps.executionCtx,
+    };
     await emitLeadAssigned(ctx, lead, assignToSaleId);
+  }
+
+  if (mkt.id) {
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'mkt_assigned',
+      toValue: JSON.stringify({ mktId: mkt.id, name: mkt.name }),
+    });
   }
 
   return { lead, duplicateWarning };
@@ -237,22 +283,27 @@ export async function assignLeadService(
   });
 
   const updated = await deps.leadsRepo.getById(leadId);
-  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl, pushService: deps.pushService, executionCtx: deps.executionCtx };
+  const ctx: LeadEventContext = {
+    db: deps.db,
+    actorId: actor.id,
+    appUrl: deps.appUrl,
+    pushService: deps.pushService,
+    executionCtx: deps.executionCtx,
+  };
   if (updated) await emitLeadAssigned(ctx, updated, saleId);
 }
 
 export async function acceptLeadService(deps: LeadsServiceDeps, actor: AuthedUser, leadId: string) {
   const lead = await deps.leadsRepo.getById(leadId);
   if (!lead) throw new NotFoundError('Lead not found');
-  // Only the assigned sale (or super_admin/admin of same branch) can accept
+  // Only the assigned sale (or super_admin/admin of same branch, or marketing) can accept.
   if (actor.role === 'sale' && actor.id !== lead.assignedSaleId) {
     throw new BadRequestError('Chỉ Sale được gán mới có thể tiếp nhận lead này');
   }
-  if (actor.role === 'marketing') {
-    throw new BadRequestError('Marketing không thể tiếp nhận lead');
-  }
   if (lead.status !== 'uncontacted') {
-    throw new BadRequestError(`Lead đã ở trạng thái '${statusLabel(lead.status)}' — không thể tiếp nhận`);
+    throw new BadRequestError(
+      `Lead đã ở trạng thái '${statusLabel(lead.status)}' — không thể tiếp nhận`,
+    );
   }
 
   const now = Date.now();
@@ -378,31 +429,98 @@ export async function updateLeadInfoService(
   deps: LeadsServiceDeps,
   actor: AuthedUser,
   leadId: string,
-  patch: {
-    fullName?: string;
-    area?: string | null;
-    sourceId?: string;
-    vehicleModelIds?: string[];
-    priority?: 'hot' | 'warm' | 'cold';
-    adminNote?: string | null;
-  },
+  patch: UpdateLeadInfoInput,
 ) {
   const lead = await deps.leadsRepo.getById(leadId);
   if (!lead) throw new NotFoundError('Lead not found');
   assertCanEditLeadInfo(actor, lead);
 
-  // fullName/area are on customer table
-  if (patch.fullName !== undefined || patch.area !== undefined) {
-    await deps.customersRepo.updateCustomer(lead.customerId, {
-      fullName: patch.fullName,
-      area: patch.area,
+  // Helper: one audit row per field change.
+  const logInfo = (content: string) =>
+    deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'info_updated',
+      content,
     });
+
+  // Sale reassignment is delegated entirely to assignLeadService (own access check,
+  // branch update, activity + Telegram/push emit) — never written into leadPatch here.
+  if (patch.assignedSaleId !== undefined && patch.assignedSaleId !== lead.assignedSaleId) {
+    await assignLeadService(deps, actor, leadId, patch.assignedSaleId);
+  }
+
+  // fullName/area live on the customer table — compare against current to avoid noise.
+  if (patch.fullName !== undefined || patch.area !== undefined) {
+    const customer = await deps.customersRepo.getById(lead.customerId);
+    const custPatch: { fullName?: string; area?: string | null } = {};
+    if (patch.fullName !== undefined && patch.fullName !== customer?.fullName) {
+      custPatch.fullName = patch.fullName;
+      await logInfo('Đổi họ tên');
+    }
+    if (patch.area !== undefined && patch.area !== (customer?.area ?? null)) {
+      custPatch.area = patch.area;
+      await logInfo('Đổi khu vực');
+    }
+    if (Object.keys(custPatch).length > 0) {
+      await deps.customersRepo.updateCustomer(lead.customerId, custPatch);
+    }
   }
 
   const leadPatch: Partial<Parameters<typeof deps.leadsRepo.updateLead>[1]> = {};
-  if (patch.sourceId !== undefined) leadPatch.sourceId = patch.sourceId;
-  if (patch.priority !== undefined) leadPatch.priority = patch.priority;
-  if (patch.adminNote !== undefined) leadPatch.adminNote = patch.adminNote;
+
+  if (patch.assignedMktId !== undefined && (patch.assignedMktId ?? null) !== lead.assignedMktId) {
+    const mkt = await resolveMkt(deps, patch.assignedMktId ?? null);
+    leadPatch.assignedMktId = mkt.id;
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'mkt_assigned',
+      fromValue: JSON.stringify({ mktId: lead.assignedMktId }),
+      toValue: JSON.stringify({ mktId: mkt.id, name: mkt.name }),
+    });
+  }
+
+  if (patch.shift !== undefined && patch.shift !== lead.shift) {
+    leadPatch.shift = patch.shift;
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'shift_changed',
+      fromValue: JSON.stringify({ shift: lead.shift }),
+      toValue: JSON.stringify({ shift: patch.shift }),
+    });
+  }
+
+  if (patch.sourceId !== undefined && patch.sourceId !== lead.sourceId) {
+    leadPatch.sourceId = patch.sourceId;
+    await logInfo('Đổi nguồn');
+  }
+
+  if (patch.priority !== undefined && patch.priority !== lead.priority) {
+    leadPatch.priority = patch.priority;
+    await deps.leadsRepo.insertActivity({
+      id: newId(),
+      leadId,
+      userId: actor.id,
+      type: 'priority_changed',
+      fromValue: JSON.stringify({ priority: lead.priority }),
+      toValue: JSON.stringify({ priority: patch.priority }),
+    });
+  }
+
+  if (patch.adminNote !== undefined && (patch.adminNote ?? null) !== lead.adminNote) {
+    leadPatch.adminNote = patch.adminNote;
+    await logInfo('Đổi ghi chú admin');
+  }
+
+  if (patch.saleNote !== undefined && (patch.saleNote ?? null) !== lead.saleNote) {
+    leadPatch.saleNote = patch.saleNote;
+    await logInfo('Đổi ghi chú sale');
+  }
 
   if (Object.keys(leadPatch).length > 0) {
     await deps.leadsRepo.updateLead(leadId, leadPatch);
@@ -410,6 +528,7 @@ export async function updateLeadInfoService(
 
   if (patch.vehicleModelIds) {
     await deps.leadsRepo.replaceVehicleInterests(leadId, patch.vehicleModelIds);
+    await logInfo('Đổi xe quan tâm');
   }
 }
 
@@ -468,13 +587,23 @@ export async function closePurchaseService(
   });
 
   const updated = await deps.leadsRepo.getById(lead.id);
-  const ctx: LeadEventContext = { db: deps.db, actorId: actor.id, appUrl: deps.appUrl, pushService: deps.pushService, executionCtx: deps.executionCtx };
+  const ctx: LeadEventContext = {
+    db: deps.db,
+    actorId: actor.id,
+    appUrl: deps.appUrl,
+    pushService: deps.pushService,
+    executionCtx: deps.executionCtx,
+  };
   if (updated) await emitLeadPurchased(ctx, updated);
 
   return updated!;
 }
 
-export async function listLeadsService(deps: LeadsServiceDeps, actor: AuthedUser, query: ListLeadsQuery) {
+export async function listLeadsService(
+  deps: LeadsServiceDeps,
+  actor: AuthedUser,
+  query: ListLeadsQuery,
+) {
   const forceSaleId = actor.role === 'sale' ? actor.id : undefined;
   return deps.leadsRepo.list({
     status: query.status,
@@ -483,6 +612,8 @@ export async function listLeadsService(deps: LeadsServiceDeps, actor: AuthedUser
     saleId: query.saleId,
     unassigned: query.unassigned,
     sourceId: query.sourceId,
+    mktId: query.mktId,
+    shift: query.shift,
     q: query.q,
     dateFrom: query.dateFrom,
     dateTo: query.dateTo,

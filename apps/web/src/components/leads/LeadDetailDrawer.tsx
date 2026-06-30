@@ -1,5 +1,5 @@
 import { useLeadDetail, useAcceptLead, useAssignLead } from '@/hooks/useLeads';
-import { useSalesWithLoad } from '@/hooks/useSales';
+import { useSalesWithLoad, useMarketingUsers } from '@/hooks/useSales';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,7 @@ import { ActivityTimeline } from './ActivityTimeline';
 import { StatusChangePopover } from './StatusChangePopover';
 import { ClosePurchaseDialog } from './ClosePurchaseDialog';
 import { AddNoteDialog } from './AddNoteDialog';
+import { EditLeadDialog } from './EditLeadDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { CheckCircle2, Phone, MapPin } from 'lucide-react';
 
@@ -26,6 +27,14 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
   const open = !!leadId;
   const canUpdate =
     user?.role === 'super_admin' ||
+    user?.role === 'marketing' ||
+    (user?.role === 'admin' && user.branchId === data?.lead?.branchId) ||
+    (user?.role === 'sale' && user.id === data?.lead?.assignedSaleId);
+
+  // canEditLeadInfo (mirror of API access.ts) — gates the "Sửa thông tin" panel.
+  const canEditInfo =
+    user?.role === 'super_admin' ||
+    user?.role === 'marketing' ||
     (user?.role === 'admin' && user.branchId === data?.lead?.branchId) ||
     (user?.role === 'sale' && user.id === data?.lead?.assignedSaleId);
 
@@ -37,8 +46,14 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
   // only fires when canAssign is true and data is loaded (the JSX guards both).
   const assignMutation = useAssignLead(data?.lead?.id ?? '');
   const sales = useSalesWithLoad();
+  const marketing = useMarketingUsers();
   const [assignOpen, setAssignOpen] = useState(false);
   const [pickedSale, setPickedSale] = useState('');
+
+  const mktName = data?.lead?.assignedMktId
+    ? (marketing.data?.users ?? []).find((m) => m.id === data.lead.assignedMktId)?.displayName
+    : null;
+  const shiftLabel = data?.lead?.shift === 'night' ? '🌙 Ca tối' : '☀️ Ca ngày';
 
   const visibleSales = (sales.data?.sales ?? [])
     .filter((s) => user?.role !== 'admin' || s.branchId === user.branchId)
@@ -84,7 +99,24 @@ export function LeadDetailDrawer({ leadId, onClose }: Props) {
                   </div>
                 </div>
               </div>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span>MKT: {mktName ?? '—'}</span>
+                <span>{shiftLabel}</span>
+              </div>
             </div>
+
+            {canEditInfo && data?.lead && (
+              <EditLeadDialog
+                lead={{
+                  id: data.lead.id,
+                  assignedMktId: data.lead.assignedMktId ?? null,
+                  shift: data.lead.shift ?? 'day',
+                  sourceId: data.lead.sourceId ?? null,
+                  priority: data.lead.priority,
+                  adminNote: data.lead.adminNote ?? null,
+                }}
+              />
+            )}
 
             {canAssign && data?.lead ? (
               data.lead.assignedSaleId === null ? (

@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LeadFilters } from './LeadFilters';
 
+vi.mock('@/hooks/useSales', () => ({
+  useMarketingUsers: () => ({ data: { users: [] }, isLoading: false }),
+}));
+
 describe('LeadFilters', () => {
   it('toggles unassigned filter via the Sale select', async () => {
     const onChange = vi.fn();

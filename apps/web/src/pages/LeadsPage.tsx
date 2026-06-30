@@ -17,6 +17,8 @@ export function LeadsPage() {
     priority?: string;
     q?: string;
     unassigned?: boolean;
+    mktId?: string;
+    shift?: string;
   }>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const leads = useLeadsList({
@@ -38,7 +40,12 @@ export function LeadsPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => exportLeadsToExcel(leads.data!.leads, `leads-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+              onClick={() =>
+                exportLeadsToExcel(
+                  leads.data!.leads,
+                  `leads-${new Date().toISOString().slice(0, 10)}.xlsx`,
+                )
+              }
             >
               <Download className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Xuất Excel</span>
@@ -53,7 +60,10 @@ export function LeadsPage() {
       {leads.isLoading && (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border bg-card p-4 animate-pulse">
+            <div
+              key={i}
+              className="flex items-center gap-3 rounded-xl border bg-card p-4 animate-pulse"
+            >
               <div className="h-10 w-10 shrink-0 rounded-full bg-muted" />
               <div className="flex-1 space-y-2">
                 <div className="h-4 w-2/5 rounded bg-muted" />

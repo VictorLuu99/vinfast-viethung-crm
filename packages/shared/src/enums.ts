@@ -31,6 +31,9 @@ export const HOT_EXCLUDED_STATUSES: readonly LeadStatus[] = [
 export const PRIORITIES = ['hot', 'warm', 'cold'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
+export const SHIFTS = ['day', 'night'] as const;
+export type Shift = (typeof SHIFTS)[number];
+
 export const PAYMENT_METHODS = ['cash', 'installment'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -45,6 +48,9 @@ export const ACTIVITY_TYPES = [
   'reassigned',
   'merged',
   'telegram_sent',
+  'mkt_assigned',
+  'shift_changed',
+  'info_updated',
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 

@@ -1,16 +1,4 @@
-import {
-  and,
-  eq,
-  or,
-  like,
-  gte,
-  lte,
-  desc,
-  asc,
-  inArray,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, eq, or, like, gte, lte, desc, asc, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   leads,
   customers,
@@ -30,6 +18,8 @@ export interface ListLeadsFilters {
   saleId?: string;
   unassigned?: boolean;
   sourceId?: string;
+  mktId?: string;
+  shift?: string;
   q?: string;
   dateFrom?: number;
   dateTo?: number;
@@ -91,6 +81,8 @@ export function createLeadsRepo(db: AppDb) {
       if (filters.priority) clauses.push(eq(leads.priority, filters.priority));
       if (filters.branchId) clauses.push(eq(leads.branchId, filters.branchId));
       if (filters.sourceId) clauses.push(eq(leads.sourceId, filters.sourceId));
+      if (filters.mktId) clauses.push(eq(leads.assignedMktId, filters.mktId));
+      if (filters.shift) clauses.push(eq(leads.shift, filters.shift));
       if (filters.dateFrom) clauses.push(gte(leads.receivedAt, filters.dateFrom));
       if (filters.dateTo) clauses.push(lte(leads.receivedAt, filters.dateTo));
       if (filters.forceSaleId) {
@@ -139,13 +131,13 @@ export function createLeadsRepo(db: AppDb) {
       statuses: string[];
       page: number;
       pageSize: number;
-    }): Promise<{ rows: Array<{ lead: LeadRow; customer: typeof customers.$inferSelect }>; total: number }> {
+    }): Promise<{
+      rows: Array<{ lead: LeadRow; customer: typeof customers.$inferSelect }>;
+      total: number;
+    }> {
       const whereClause =
         params.statuses.length > 0
-          ? and(
-              eq(leads.assignedSaleId, params.saleId),
-              inArray(leads.status, params.statuses),
-            )
+          ? and(eq(leads.assignedSaleId, params.saleId), inArray(leads.status, params.statuses))
           : eq(leads.assignedSaleId, params.saleId);
 
       const offset = (params.page - 1) * params.pageSize;
@@ -180,9 +172,9 @@ export function createLeadsRepo(db: AppDb) {
 
     async insertVehicleInterests(leadId: string, vehicleModelIds: string[]): Promise<void> {
       if (vehicleModelIds.length === 0) return;
-      await db.insert(leadVehicleInterests).values(
-        vehicleModelIds.map((id) => ({ leadId, vehicleModelId: id })),
-      );
+      await db
+        .insert(leadVehicleInterests)
+        .values(vehicleModelIds.map((id) => ({ leadId, vehicleModelId: id })));
     },
 
     async replaceVehicleInterests(leadId: string, vehicleModelIds: string[]): Promise<void> {
@@ -191,7 +183,10 @@ export function createLeadsRepo(db: AppDb) {
     },
 
     async updateLead(id: string, patch: Partial<LeadInsert>): Promise<void> {
-      await db.update(leads).set({ ...patch, updatedAt: Date.now() }).where(eq(leads.id, id));
+      await db
+        .update(leads)
+        .set({ ...patch, updatedAt: Date.now() })
+        .where(eq(leads.id, id));
     },
 
     async insertActivity(row: {

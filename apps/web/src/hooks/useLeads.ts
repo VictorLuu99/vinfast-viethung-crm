@@ -7,6 +7,8 @@ export interface LeadListItem {
     status: string;
     priority: string;
     assignedSaleId: string | null;
+    assignedMktId: string | null;
+    shift: 'day' | 'night';
     branchId: string | null;
     receivedAt: number;
     lastStatusAt: number;
@@ -89,6 +91,30 @@ export function useClosePurchase(id: string) {
       invoiceNumber?: string | null;
     }) => api.post<{ lead: any }>(`/leads/${id}/close-purchase`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+  });
+}
+
+export interface UpdateLeadInfoInput {
+  fullName?: string;
+  area?: string | null;
+  sourceId?: string;
+  vehicleModelIds?: string[];
+  priority?: 'hot' | 'warm' | 'cold';
+  adminNote?: string | null;
+  saleNote?: string | null;
+  assignedMktId?: string | null;
+  shift?: 'day' | 'night';
+  assignedSaleId?: string;
+}
+
+export function useUpdateLead(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateLeadInfoInput) => api.patch<{ ok: true }>(`/leads/${id}`, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['leads', 'detail', id] });
+    },
   });
 }
 

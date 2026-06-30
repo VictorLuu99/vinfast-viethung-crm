@@ -27,6 +27,10 @@ export interface ImportRow {
   vehicleNote?: string | null;
   /** Vehicle models matched against the catalog → lead_vehicle_interests. */
   vehicleModelIds?: string[] | null;
+  /** MKT phụ trách (FK user role=marketing). */
+  assignedMktId?: string | null;
+  /** Ca tiếp nhận: 'day' | 'night'. Mặc định 'day'. */
+  shift?: 'day' | 'night' | null;
 }
 
 export interface ImportResult {
@@ -60,7 +64,11 @@ export async function bulkImportLeads(
       try {
         phone = normalizePhone(row.phone.trim());
       } catch (e) {
-        result.errors.push({ row: i + 1, phone: row.phone, error: `SDT không hợp lệ: ${(e as Error).message}` });
+        result.errors.push({
+          row: i + 1,
+          phone: row.phone,
+          error: `SDT không hợp lệ: ${(e as Error).message}`,
+        });
         result.skipped++;
         continue;
       }
@@ -83,6 +91,14 @@ export async function bulkImportLeads(
         result.errors.push({ row: i + 1, phone, error: 'Thiếu Sale phụ trách' });
         result.skipped++;
         continue;
+      }
+
+      // MKT phụ trách — best-effort: keep only when it's an active marketing user, else drop silently
+      // (consistent with lenient name→id matching used by the importer).
+      let assignedMktId: string | null = row.assignedMktId ?? null;
+      if (assignedMktId) {
+        const mkt = await db.query.users.findFirst({ where: eq(users.id, assignedMktId) });
+        if (!mkt || mkt.role !== 'marketing' || !mkt.active) assignedMktId = null;
       }
 
       // Upsert customer
@@ -117,9 +133,11 @@ export async function bulkImportLeads(
         customerId: customer.id,
         branchId,
         assignedSaleId: assignToSaleId,
+        assignedMktId,
         sourceId: row.sourceId || null,
         status,
         priority: (row.priority as 'hot' | 'warm' | 'cold') || 'warm',
+        shift: row.shift || 'day',
         receivedAt: ts.receivedAt,
         assignedAt: ts.assignedAt,
         acceptedAt: ts.acceptedAt,
@@ -155,6 +173,16 @@ export async function bulkImportLeads(
         type: 'created',
         content: 'Imported from file',
       });
+
+      if (assignedMktId) {
+        await leadsRepo.insertActivity({
+          id: newId(),
+          leadId,
+          userId: actor.id,
+          type: 'mkt_assigned',
+          toValue: JSON.stringify({ mktId: assignedMktId }),
+        });
+      }
 
       result.created++;
     } catch (e) {

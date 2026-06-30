@@ -49,6 +49,10 @@ vi.mock('@/hooks/useSales', () => ({
     data: { sales: mockSales },
     isLoading: false,
   }),
+  useMarketingUsers: () => ({
+    data: { users: [] },
+    isLoading: false,
+  }),
 }));
 
 vi.mock('@/hooks/useLeads', () => ({
@@ -71,8 +75,22 @@ vi.mock('@/hooks/useLeadSources', () => ({
 vi.mock('@/hooks/useVehicleModels', () => ({
   useVehicleModels: () => ({
     data: [
-      { id: 'evo-grand', name: 'Evo Grand', category: null, basePrice: null, active: true, sortOrder: 1 },
-      { id: 'feliz-2025', name: 'Feliz 2025', category: null, basePrice: null, active: true, sortOrder: 2 },
+      {
+        id: 'evo-grand',
+        name: 'Evo Grand',
+        category: null,
+        basePrice: null,
+        active: true,
+        sortOrder: 1,
+      },
+      {
+        id: 'feliz-2025',
+        name: 'Feliz 2025',
+        category: null,
+        basePrice: null,
+        active: true,
+        sortOrder: 2,
+      },
     ],
     isLoading: false,
   }),

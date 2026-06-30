@@ -2,6 +2,7 @@ import type { LeadListItem } from '@/hooks/useLeads';
 import { Badge } from '@/components/ui/badge';
 import { STATUS_LABELS, STATUS_COLORS, PRIORITY_EMOJI } from './status';
 import { cn } from '@/lib/utils';
+import { useMarketingUsers } from '@/hooks/useSales';
 
 interface Props {
   items: LeadListItem[];
@@ -12,7 +13,16 @@ function daysSince(ts: number) {
   return Math.floor((Date.now() - ts) / 86400000);
 }
 
-function MobileCard({ lead, customer, onOpen }: LeadListItem & { onOpen: (id: string) => void }) {
+function shiftBadge(shift: 'day' | 'night') {
+  return shift === 'night' ? '🌙' : '☀️';
+}
+
+function MobileCard({
+  lead,
+  customer,
+  mktName,
+  onOpen,
+}: LeadListItem & { mktName: string | null; onOpen: (id: string) => void }) {
   const d = daysSince(lead.lastStatusAt);
   return (
     <div
@@ -31,15 +41,20 @@ function MobileCard({ lead, customer, onOpen }: LeadListItem & { onOpen: (id: st
           {STATUS_LABELS[lead.status] ?? lead.status}
         </Badge>
       </div>
-      <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span>{new Date(lead.receivedAt).toLocaleDateString('vi-VN')}</span>
         <span className={cn(d > 1 ? 'font-semibold text-red-600' : '')}>Tồn {d}d</span>
+        <span>{shiftBadge(lead.shift)}</span>
+        {mktName && <span>MKT: {mktName}</span>}
       </div>
     </div>
   );
 }
 
 export function LeadList({ items, onOpen }: Props) {
+  const marketing = useMarketingUsers();
+  const mktById = new Map((marketing.data?.users ?? []).map((m) => [m.id, m.displayName]));
+  const nameOf = (id: string | null) => (id ? (mktById.get(id) ?? null) : null);
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border bg-card p-12 text-center">
@@ -54,7 +69,13 @@ export function LeadList({ items, onOpen }: Props) {
       {/* Mobile card view */}
       <div className="flex flex-col gap-2 md:hidden">
         {items.map(({ lead, customer }) => (
-          <MobileCard key={lead.id} lead={lead} customer={customer} onOpen={onOpen} />
+          <MobileCard
+            key={lead.id}
+            lead={lead}
+            customer={customer}
+            mktName={nameOf(lead.assignedMktId)}
+            onOpen={onOpen}
+          />
         ))}
       </div>
 
@@ -67,6 +88,8 @@ export function LeadList({ items, onOpen }: Props) {
               <th className="px-4 py-3 font-medium">Tên</th>
               <th className="px-4 py-3 font-medium">SĐT</th>
               <th className="px-4 py-3 font-medium">Trạng thái</th>
+              <th className="px-4 py-3 font-medium">MKT</th>
+              <th className="px-4 py-3 font-medium">Ca</th>
               <th className="px-4 py-3 font-medium">Ngày nhận</th>
               <th className="px-4 py-3 font-medium">Tồn</th>
             </tr>
@@ -88,6 +111,10 @@ export function LeadList({ items, onOpen }: Props) {
                       {STATUS_LABELS[lead.status] ?? lead.status}
                     </Badge>
                   </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {nameOf(lead.assignedMktId) ?? '—'}
+                  </td>
+                  <td className="px-4 py-3">{shiftBadge(lead.shift)}</td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {new Date(lead.receivedAt).toLocaleDateString('vi-VN')}
                   </td>

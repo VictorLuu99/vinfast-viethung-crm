@@ -64,7 +64,7 @@ describe('POST /api/v1/leads', () => {
       }),
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { lead: { assignedSaleId: string; branchId: string } };
+    const body = (await res.json()) as { lead: { assignedSaleId: string; branchId: string } };
     expect(body.lead.assignedSaleId).toBe(seeds.saleCs1A.id);
     expect(body.lead.branchId).toBe('cs1');
   });
@@ -197,13 +197,9 @@ describe('POST /api/v1/leads/:id/accept', () => {
       }),
     });
     const { lead } = (await createRes.json()) as { lead: { id: string } };
-    const res = await authedFetch(
-      app,
-      env,
-      seeds.saleCs1B.id,
-      `/api/v1/leads/${lead.id}/accept`,
-      { method: 'POST' },
-    );
+    const res = await authedFetch(app, env, seeds.saleCs1B.id, `/api/v1/leads/${lead.id}/accept`, {
+      method: 'POST',
+    });
     expect(res.status).toBe(400);
   });
 
@@ -225,13 +221,9 @@ describe('POST /api/v1/leads/:id/accept', () => {
       method: 'POST',
     });
     // second should fail
-    const res = await authedFetch(
-      app,
-      env,
-      seeds.saleCs1A.id,
-      `/api/v1/leads/${lead.id}/accept`,
-      { method: 'POST' },
-    );
+    const res = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/accept`, {
+      method: 'POST',
+    });
     expect(res.status).toBe(400);
   });
 });
@@ -302,7 +294,7 @@ describe('leads RBAC and listing', () => {
     expect(statusRes.status).toBe(403);
   });
 
-  it('marketing cannot change status', async () => {
+  it('marketing can change status (toàn quyền)', async () => {
     const { app, env, seeds } = await setupTestApp();
     const createRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
       method: 'POST',
@@ -319,19 +311,13 @@ describe('leads RBAC and listing', () => {
     await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${lead.id}/accept`, {
       method: 'POST',
     });
-    // Marketing attempts status change → 403
-    const res = await authedFetch(
-      app,
-      env,
-      seeds.marketing.id,
-      `/api/v1/leads/${lead.id}/status`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ status: 'considering' }),
-      },
-    );
-    expect(res.status).toBe(403);
+    // Marketing changes status → 200
+    const res = await authedFetch(app, env, seeds.marketing.id, `/api/v1/leads/${lead.id}/status`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'considering' }),
+    });
+    expect(res.status).toBe(200);
   });
 
   it('?unassigned=1 returns only leads with assignedSaleId IS NULL', async () => {
@@ -371,7 +357,9 @@ describe('leads RBAC and listing', () => {
 
     const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads?unassigned=1');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { leads: Array<{ lead: { assignedSaleId: string | null } }> };
+    const body = (await res.json()) as {
+      leads: Array<{ lead: { assignedSaleId: string | null } }>;
+    };
     expect(body.leads.length).toBeGreaterThan(0);
     for (const item of body.leads) {
       expect(item.lead.assignedSaleId).toBeNull();
@@ -535,14 +523,20 @@ describe('POST /api/v1/leads/bulk-import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         rows: [
-          { phone: '0801111111', fullName: 'Import 1', sourceId: 'fb_ads', priority: 'hot', assignToSaleId: seeds.saleCs1A.id },
+          {
+            phone: '0801111111',
+            fullName: 'Import 1',
+            sourceId: 'fb_ads',
+            priority: 'hot',
+            assignToSaleId: seeds.saleCs1A.id,
+          },
           { phone: '0802222222', fullName: 'Import 2', assignToSaleId: seeds.saleCs1A.id },
           { phone: '', fullName: 'No phone', assignToSaleId: seeds.saleCs1A.id }, // should be skipped
         ],
       }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as any;
+    const body = (await res.json()) as any;
     expect(body.created).toBe(2);
     expect(body.skipped).toBe(1);
     expect(body.errors).toHaveLength(1);
@@ -555,18 +549,16 @@ describe('POST /api/v1/leads/bulk-import', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        rows: [
-          { phone: '0811111111', fullName: 'Sale Import 1' },
-        ],
+        rows: [{ phone: '0811111111', fullName: 'Sale Import 1' }],
       }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as any;
+    const body = (await res.json()) as any;
     expect(body.created).toBe(1);
 
     // Verify the lead is assigned to the sale
     const listRes = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads');
-    const listBody = await listRes.json() as any;
+    const listBody = (await listRes.json()) as any;
     const imported = listBody.leads.find((l: any) => l.customer.phone === '+84811111111');
     expect(imported).toBeDefined();
     expect(imported.lead.assignedSaleId).toBe(seeds.saleCs1A.id);
@@ -579,9 +571,19 @@ describe('POST /api/v1/leads/bulk-import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         rows: [
-          { phone: '0911000001', fullName: 'Row1', sourceId: 'fb_ads', assignToSaleId: seeds.saleCs1A.id },
+          {
+            phone: '0911000001',
+            fullName: 'Row1',
+            sourceId: 'fb_ads',
+            assignToSaleId: seeds.saleCs1A.id,
+          },
           { phone: '0911000002', fullName: 'Row2', sourceId: 'fb_ads' /* no sale */ },
-          { phone: '0911000003', fullName: 'Row3', sourceId: 'fb_ads', assignToSaleId: seeds.saleCs1A.id },
+          {
+            phone: '0911000003',
+            fullName: 'Row3',
+            sourceId: 'fb_ads',
+            assignToSaleId: seeds.saleCs1A.id,
+          },
         ],
       }),
     });
@@ -640,7 +642,10 @@ describe('POST /api/v1/leads/bulk-import', () => {
 
     const listRes = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads');
     const listBody = (await listRes.json()) as {
-      leads: Array<{ lead: { id: string; status: string; receivedAt: number }; customer: { phone: string } }>;
+      leads: Array<{
+        lead: { id: string; status: string; receivedAt: number };
+        customer: { phone: string };
+      }>;
     };
     const item = listBody.leads.find((l) => l.customer.phone === '+84811223344');
     expect(item).toBeDefined();
@@ -648,9 +653,18 @@ describe('POST /api/v1/leads/bulk-import', () => {
     expect(item!.lead.receivedAt).toBe(receivedAt);
 
     // Detail carries coordinator, vehicleNote, and vehicle interest.
-    const detailRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${item!.lead.id}`);
+    const detailRes = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${item!.lead.id}`,
+    );
     const detail = (await detailRes.json()) as {
-      lead: { coordinatorName: string | null; vehicleNote: string | null; acceptedAt: number | null };
+      lead: {
+        coordinatorName: string | null;
+        vehicleNote: string | null;
+        acceptedAt: number | null;
+      };
       vehicleModelIds: string[];
     };
     expect(detail.lead.coordinatorName).toBe('Ngân');
@@ -667,7 +681,14 @@ describe('POST /api/v1/leads/bulk-import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         rows: [
-          { phone: '0812345670', fullName: 'Bought', sourceId: 'fb_ads', status: 'purchased', receivedAt, assignToSaleId: seeds.saleCs1A.id },
+          {
+            phone: '0812345670',
+            fullName: 'Bought',
+            sourceId: 'fb_ads',
+            status: 'purchased',
+            receivedAt,
+            assignToSaleId: seeds.saleCs1A.id,
+          },
         ],
       }),
     });
@@ -677,13 +698,25 @@ describe('POST /api/v1/leads/bulk-import', () => {
       leads: Array<{ lead: { id: string }; customer: { phone: string } }>;
     };
     const item = listBody.leads.find((l) => l.customer.phone === '+84812345670')!;
-    const detailRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${item.lead.id}`);
-    const detail = (await detailRes.json()) as { lead: { status: string; closedAt: number | null } };
+    const detailRes = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${item.lead.id}`,
+    );
+    const detail = (await detailRes.json()) as {
+      lead: { status: string; closedAt: number | null };
+    };
     expect(detail.lead.status).toBe('purchased');
     expect(detail.lead.closedAt).toBe(receivedAt);
 
     // Customer flag must stay consistent with the purchased status, even without price data.
-    const phoneRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/customers/by-phone?phone=0812345670');
+    const phoneRes = await authedFetch(
+      app,
+      env,
+      seeds.marketing.id,
+      '/api/v1/customers/by-phone?phone=0812345670',
+    );
     const phoneBody = (await phoneRes.json()) as { customer: { hasPurchased: boolean } };
     expect(phoneBody.customer.hasPurchased).toBe(true);
   });
@@ -710,12 +743,19 @@ describe('POST /api/v1/leads — extended fields', () => {
       }),
     });
     expect(res.status).toBe(201);
-    const body = (await res.json()) as { lead: { id: string; status: string; receivedAt: number; acceptedAt: number | null } };
+    const body = (await res.json()) as {
+      lead: { id: string; status: string; receivedAt: number; acceptedAt: number | null };
+    };
     expect(body.lead.status).toBe('considering');
     expect(body.lead.receivedAt).toBe(receivedAt);
     expect(body.lead.acceptedAt).toBe(receivedAt);
 
-    const detailRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${body.lead.id}`);
+    const detailRes = await authedFetch(
+      app,
+      env,
+      seeds.saleCs1A.id,
+      `/api/v1/leads/${body.lead.id}`,
+    );
     const detail = (await detailRes.json()) as {
       lead: { coordinatorName: string | null; vehicleNote: string | null; saleNote: string | null };
       vehicleModelIds: string[];
@@ -739,10 +779,151 @@ describe('POST /api/v1/leads — extended fields', () => {
         assignToSaleId: seeds.saleCs1A.id,
       }),
     });
-    const body = (await res.json()) as { lead: { status: string; receivedAt: number; acceptedAt: number | null; closedAt: number | null } };
+    const body = (await res.json()) as {
+      lead: {
+        status: string;
+        receivedAt: number;
+        acceptedAt: number | null;
+        closedAt: number | null;
+      };
+    };
     expect(body.lead.status).toBe('uncontacted');
     expect(body.lead.receivedAt).toBeGreaterThanOrEqual(before);
     expect(body.lead.acceptedAt).toBeNull();
     expect(body.lead.closedAt).toBeNull();
+  });
+});
+
+describe('Lead MKT phụ trách, ca & lịch sử cập nhật', () => {
+  async function createLead(
+    app: Awaited<ReturnType<typeof setupTestApp>>['app'],
+    env: Awaited<ReturnType<typeof setupTestApp>>['env'],
+    seeds: Awaited<ReturnType<typeof setupTestApp>>['seeds'],
+    extra: Record<string, unknown> = {},
+    phone = '0934000001',
+  ) {
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone,
+        fullName: 'MKT Test',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+        ...extra,
+      }),
+    });
+    return res;
+  }
+
+  it('creates a lead with assignedMktId and defaults shift to day', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await createLead(app, env, seeds, { assignedMktId: seeds.marketing.id });
+    expect(res.status).toBe(201);
+    const { lead } = (await res.json()) as { lead: { assignedMktId: string; shift: string } };
+    expect(lead.assignedMktId).toBe(seeds.marketing.id);
+    expect(lead.shift).toBe('day');
+  });
+
+  it('stores shift=night when provided', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await createLead(app, env, seeds, { shift: 'night' });
+    const { lead } = (await res.json()) as { lead: { shift: string } };
+    expect(lead.shift).toBe('night');
+  });
+
+  it('rejects assignedMktId that is not an active marketing user', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    // saleCs1A is a sale, not marketing → 400
+    const res = await createLead(app, env, seeds, { assignedMktId: seeds.saleCs1A.id });
+    expect(res.status).toBe(400);
+  });
+
+  it('PATCH updates assignedMktId & shift and logs each change to activity history', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await createLead(app, env, seeds);
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+
+    const patchRes = await authedFetch(app, env, seeds.marketing.id, `/api/v1/leads/${lead.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        assignedMktId: seeds.marketing.id,
+        shift: 'night',
+        adminNote: 'MKT note',
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+
+    const detailRes = await authedFetch(app, env, seeds.marketing.id, `/api/v1/leads/${lead.id}`, {
+      method: 'GET',
+    });
+    const detail = (await detailRes.json()) as {
+      lead: { assignedMktId: string; shift: string; adminNote: string };
+      activities: Array<{ type: string }>;
+    };
+    expect(detail.lead.assignedMktId).toBe(seeds.marketing.id);
+    expect(detail.lead.shift).toBe('night');
+    expect(detail.lead.adminNote).toBe('MKT note');
+    const types = detail.activities.map((a) => a.type);
+    expect(types).toContain('mkt_assigned');
+    expect(types).toContain('shift_changed');
+    expect(types).toContain('info_updated');
+  });
+
+  it('filters leads by shift and by mktId', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    await createLead(
+      app,
+      env,
+      seeds,
+      { shift: 'night', assignedMktId: seeds.marketing.id },
+      '0934000010',
+    );
+    await createLead(app, env, seeds, { shift: 'day' }, '0934000011');
+
+    const nightRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads?shift=night', {
+      method: 'GET',
+    });
+    const night = (await nightRes.json()) as { leads: Array<{ lead: { shift: string } }> };
+    expect(night.leads.length).toBeGreaterThan(0);
+    expect(night.leads.every((r) => r.lead.shift === 'night')).toBe(true);
+
+    const mktRes = await authedFetch(
+      app,
+      env,
+      seeds.marketing.id,
+      `/api/v1/leads?mktId=${seeds.marketing.id}`,
+      { method: 'GET' },
+    );
+    const mkt = (await mktRes.json()) as { leads: Array<{ lead: { assignedMktId: string } }> };
+    expect(mkt.leads.length).toBeGreaterThan(0);
+    expect(mkt.leads.every((r) => r.lead.assignedMktId === seeds.marketing.id)).toBe(true);
+  });
+
+  it('marketing can close-purchase (toàn quyền)', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const createRes = await createLead(app, env, seeds, {}, '0934000020');
+    const { lead } = (await createRes.json()) as { lead: { id: string } };
+
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.marketing.id,
+      `/api/v1/leads/${lead.id}/close-purchase`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          vehicleModelId: 'feliz-2025',
+          color: 'Đỏ',
+          salePrice: 25000000,
+          paymentMethod: 'cash',
+        }),
+      },
+    );
+    expect(res.status).toBe(200);
+    const { lead: closed } = (await res.json()) as { lead: { status: string } };
+    expect(closed.status).toBe('purchased');
   });
 });

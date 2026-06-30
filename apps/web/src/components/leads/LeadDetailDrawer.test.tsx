@@ -66,6 +66,10 @@ vi.mock('@/hooks/useSales', () => ({
     data: { sales: mockSales },
     isLoading: false,
   }),
+  useMarketingUsers: () => ({
+    data: { users: [] },
+    isLoading: false,
+  }),
 }));
 
 vi.mock('@/hooks/useLeads', () => ({
@@ -93,6 +97,9 @@ vi.mock('./ClosePurchaseDialog', () => ({
 }));
 vi.mock('./AddNoteDialog', () => ({
   AddNoteDialog: () => null,
+}));
+vi.mock('./EditLeadDialog', () => ({
+  EditLeadDialog: () => null,
 }));
 vi.mock('./ActivityTimeline', () => ({
   ActivityTimeline: () => null,
@@ -129,9 +136,7 @@ describe('LeadDetailDrawer — assign Sale UI', () => {
   it('marketing + assignedSaleId=null: renders banner and "Gán Sale" button', () => {
     mockUser = { id: 'u-mkt', role: 'marketing', branchId: null };
     makeLead({ assignedSaleId: null });
-    mockSales = [
-      { id: 's-a', displayName: 'Sale A', branchId: 'cs1', activeLeadCount: 2 },
-    ];
+    mockSales = [{ id: 's-a', displayName: 'Sale A', branchId: 'cs1', activeLeadCount: 2 }];
 
     render(<LeadDetailDrawer leadId="lead-1" onClose={() => {}} />);
 
@@ -188,9 +193,7 @@ describe('LeadDetailDrawer — assign Sale UI', () => {
   it('sale role: NEVER sees the assignment banner', () => {
     mockUser = { id: 'u-sale', role: 'sale', branchId: 'cs1' };
     makeLead({ assignedSaleId: null });
-    mockSales = [
-      { id: 's-a', displayName: 'Sale A', branchId: 'cs1', activeLeadCount: 2 },
-    ];
+    mockSales = [{ id: 's-a', displayName: 'Sale A', branchId: 'cs1', activeLeadCount: 2 }];
 
     render(<LeadDetailDrawer leadId="lead-1" onClose={() => {}} />);
 

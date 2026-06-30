@@ -305,7 +305,7 @@ async function showDuplicateWarning(
   activeLeadStatus: string | null,
 ): Promise<void> {
   const statusText = activeLeadStatus
-    ? STATUS_SHORT[activeLeadStatus] ?? activeLeadStatus
+    ? (STATUS_SHORT[activeLeadStatus] ?? activeLeadStatus)
     : 'không có';
   const name = customerFullName && customerFullName.length > 0 ? customerFullName : '(chưa có tên)';
   const lines = [
@@ -338,11 +338,7 @@ export async function handleNewLeadStart(
   env: CloudflareBindings,
 ): Promise<void> {
   if (!hasCreatePermission(user.role)) {
-    await sendTelegramMessage(
-      chatId,
-      'Bạn không có quyền tạo lead mới.',
-      env.TELEGRAM_BOT_TOKEN,
-    );
+    await sendTelegramMessage(chatId, 'Bạn không có quyền tạo lead mới.', env.TELEGRAM_BOT_TOKEN);
     return;
   }
   const db = createDb(env.DB);
@@ -510,6 +506,7 @@ export async function handleNewLeadCallback(
         assignToSaleId: i.assignToSaleId ?? null,
         mergeIntoCustomerId: i.dupCustomerId ?? null,
         adminNote: null,
+        shift: 'day',
       });
       await sessionRepo.clear(chatId);
       await sendTelegramMessage(
@@ -549,11 +546,7 @@ export async function handleNewLeadText(
   if (state.step === 1) {
     // Validate raw 9-11 digits as per spec
     if (!/^\d{9,11}$/.test(trimmed)) {
-      await promptPhone(
-        chatId,
-        env,
-        '⚠ Số điện thoại không hợp lệ. Phải từ 9 đến 11 chữ số.',
-      );
+      await promptPhone(chatId, env, '⚠ Số điện thoại không hợp lệ. Phải từ 9 đến 11 chữ số.');
       return;
     }
     // Normalize to +84 canonical for DB lookups / service input

@@ -1,18 +1,21 @@
 import { z } from 'zod';
 import { idSchema, phoneSchema, paginationSchema } from './common.js';
-import { LEAD_STATUSES, PRIORITIES } from '../enums.js';
+import { LEAD_STATUSES, PRIORITIES, SHIFTS } from '../enums.js';
 
 export const leadStatusSchema = z.enum(LEAD_STATUSES);
 export const prioritySchema = z.enum(PRIORITIES);
+export const shiftSchema = z.enum(SHIFTS);
 
 export const leadSchema = z.object({
   id: idSchema,
   customerId: idSchema,
   branchId: idSchema.nullable(),
   assignedSaleId: idSchema.nullable(),
+  assignedMktId: idSchema.nullable(),
   sourceId: idSchema.nullable(),
   status: leadStatusSchema,
   priority: prioritySchema,
+  shift: shiftSchema,
   receivedAt: z.number(),
   assignedAt: z.number().nullable(),
   acceptedAt: z.number().nullable(),
@@ -44,6 +47,10 @@ export const createLeadInputSchema = z.object({
   /** Xe quan tâm dạng free-text không khớp danh mục (cột "XE QUAN TÂM"). */
   vehicleNote: z.string().max(500).nullable().optional(),
   assignToSaleId: idSchema.nullable().optional(),
+  /** MKT phụ trách (FK user role=marketing). */
+  assignedMktId: idSchema.nullable().optional(),
+  /** Ca tiếp nhận: 'day' | 'night'. Mặc định 'day'. */
+  shift: shiftSchema.default('day'),
   branchId: idSchema.nullable().optional(), // derived from assignee if not provided
   /** When client has seen a duplicate warning, they pass the existing customerId here to merge history */
   mergeIntoCustomerId: idSchema.nullable().optional(),
@@ -57,7 +64,15 @@ export const updateLeadInfoInputSchema = z.object({
   vehicleModelIds: z.array(idSchema).optional(),
   priority: prioritySchema.optional(),
   adminNote: z.string().max(2000).nullable().optional(),
+  saleNote: z.string().max(2000).nullable().optional(),
+  /** MKT phụ trách — null gỡ MKT. */
+  assignedMktId: idSchema.nullable().optional(),
+  /** Ca tiếp nhận. */
+  shift: shiftSchema.optional(),
+  /** Gán/đổi Sale phụ trách — ủy quyền cho assignLeadService. */
+  assignedSaleId: idSchema.optional(),
 });
+export type UpdateLeadInfoInput = z.infer<typeof updateLeadInfoInputSchema>;
 
 export const assignLeadInputSchema = z.object({ saleId: idSchema });
 
@@ -80,6 +95,8 @@ export const listLeadsQuerySchema = paginationSchema.extend({
   saleId: idSchema.optional(),
   unassigned: z.coerce.boolean().optional(),
   sourceId: idSchema.optional(),
+  mktId: idSchema.optional(),
+  shift: shiftSchema.optional(),
   q: z.string().max(100).optional(),
   dateFrom: z.coerce.number().optional(),
   dateTo: z.coerce.number().optional(),

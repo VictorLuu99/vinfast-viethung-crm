@@ -1,4 +1,11 @@
-import { sqliteTable, text, integer, primaryKey, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  sqliteTable,
+  text,
+  integer,
+  primaryKey,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
 /* -------------------------------------------------------------------------
@@ -26,7 +33,9 @@ export const users = sqliteTable(
     id: text('id').primaryKey(),
     username: text('username').notNull().unique(),
     passwordHash: text('password_hash').notNull(),
-    mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(true),
+    mustChangePassword: integer('must_change_password', { mode: 'boolean' })
+      .notNull()
+      .default(true),
     fullName: text('full_name').notNull(),
     displayName: text('display_name').notNull(),
     role: text('role').notNull(), // 'super_admin' | 'admin' | 'marketing' | 'sale'
@@ -68,8 +77,8 @@ export const vehicleModels = sqliteTable('vehicle_models', {
   name: text('name').notNull(),
   category: text('category'),
   basePrice: integer('base_price'),
-  sku: text('sku').unique(),                // NEW — backfilled from name
-  description: text('description'),         // NEW
+  sku: text('sku').unique(), // NEW — backfilled from name
+  description: text('description'), // NEW
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   sortOrder: integer('sort_order').notNull().default(0),
 });
@@ -81,7 +90,9 @@ export const vehicleVariants = sqliteTable(
   'vehicle_variants',
   {
     id: text('id').primaryKey(),
-    modelId: text('model_id').notNull().references(() => vehicleModels.id),
+    modelId: text('model_id')
+      .notNull()
+      .references(() => vehicleModels.id),
     color: text('color').notNull(),
     sku: text('sku').notNull().unique(),
     priceOverride: integer('price_override'),
@@ -119,9 +130,11 @@ export const accessories = sqliteTable('accessories', {
 export const inventory = sqliteTable(
   'inventory',
   {
-    itemType: text('item_type').notNull(),       // 'vehicle_variant' | 'accessory'
+    itemType: text('item_type').notNull(), // 'vehicle_variant' | 'accessory'
     itemId: text('item_id').notNull(),
-    branchId: text('branch_id').notNull().references(() => branches.id),
+    branchId: text('branch_id')
+      .notNull()
+      .references(() => branches.id),
     quantity: integer('quantity').notNull().default(0),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -140,12 +153,16 @@ export const inventoryMovements = sqliteTable(
     id: text('id').primaryKey(),
     itemType: text('item_type').notNull(),
     itemId: text('item_id').notNull(),
-    branchId: text('branch_id').notNull().references(() => branches.id),
+    branchId: text('branch_id')
+      .notNull()
+      .references(() => branches.id),
     delta: integer('delta').notNull(),
     reason: text('reason').notNull(),
     refType: text('ref_type'),
     refId: text('ref_id'),
-    userId: text('user_id').notNull().references(() => users.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
     note: text('note'),
     createdAt: integer('created_at').notNull(),
   },
@@ -162,13 +179,19 @@ export const inventoryTransfers = sqliteTable(
   'inventory_transfers',
   {
     id: text('id').primaryKey(),
-    fromBranchId: text('from_branch_id').notNull().references(() => branches.id),
-    toBranchId: text('to_branch_id').notNull().references(() => branches.id),
+    fromBranchId: text('from_branch_id')
+      .notNull()
+      .references(() => branches.id),
+    toBranchId: text('to_branch_id')
+      .notNull()
+      .references(() => branches.id),
     itemType: text('item_type').notNull(),
     itemId: text('item_id').notNull(),
     quantity: integer('quantity').notNull(),
     note: text('note'),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -212,11 +235,15 @@ export const customerDocuments = sqliteTable(
   'customer_documents',
   {
     id: text('id').primaryKey(),
-    customerId: text('customer_id').notNull().references(() => customers.id, { onDelete: 'cascade' }),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
     type: text('type').notNull(), // 'cmnd' | 'contract' | 'other'
     url: text('url').notNull(),
     note: text('note'),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -231,14 +258,18 @@ export const customerMaintenance = sqliteTable(
   'customer_maintenance',
   {
     id: text('id').primaryKey(),
-    customerId: text('customer_id').notNull().references(() => customers.id, { onDelete: 'cascade' }),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
     scheduledAt: integer('scheduled_at').notNull(),
     km: integer('km'),
     notes: text('notes'),
     completedAt: integer('completed_at'),
     completedBy: text('completed_by').references(() => users.id),
     taskGeneratedAt: integer('task_generated_at'),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
   },
   (t) => ({
@@ -259,8 +290,12 @@ export const leads = sqliteTable(
       .references(() => customers.id),
     branchId: text('branch_id').references(() => branches.id),
     assignedSaleId: text('assigned_sale_id').references(() => users.id),
+    /** MKT phụ trách lead (cột "MKT PHỤ TRÁCH"). FK user role=marketing. Khác coordinatorName (text lịch sử). */
+    assignedMktId: text('assigned_mkt_id').references(() => users.id),
     sourceId: text('source_id').references(() => leadSources.id),
     status: text('status').notNull(),
+    /** Ca tiếp nhận lead: 'day' (ca ngày) | 'night' (ca tối). Dữ liệu cũ mặc định 'day'. */
+    shift: text('shift').notNull().default('day'),
     priority: text('priority').notNull().default('warm'),
     receivedAt: integer('received_at').notNull(),
     assignedAt: integer('assigned_at'),
@@ -285,6 +320,7 @@ export const leads = sqliteTable(
     idxLastStatus: index('idx_leads_last_status').on(t.lastStatusAt),
     idxPriorityStatus: index('idx_leads_priority_status').on(t.priority, t.status),
     idxCustomer: index('idx_leads_customer').on(t.customerId),
+    idxMkt: index('idx_leads_mkt').on(t.assignedMktId),
   }),
 );
 
@@ -396,7 +432,9 @@ export const telegramSessions = sqliteTable(
   'telegram_sessions',
   {
     chatId: text('chat_id').primaryKey(),
-    userId: text('user_id').notNull().references(() => users.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
     stateKey: text('state_key').notNull(),
     stateData: text('state_data').notNull(),
     expiresAt: integer('expires_at').notNull(),
@@ -464,13 +502,15 @@ export const pricePolicies = sqliteTable(
     id: text('id').primaryKey(),
     name: text('name').notNull(),
     description: text('description'),
-    kind: text('kind').notNull(),                 // 'discount' | 'gift_bundle' | 'trade_in'
-    payload: text('payload').notNull(),           // JSON
+    kind: text('kind').notNull(), // 'discount' | 'gift_bundle' | 'trade_in'
+    payload: text('payload').notNull(), // JSON
     startAt: integer('start_at').notNull(),
     endAt: integer('end_at').notNull(),
     branchId: text('branch_id').references(() => branches.id), // null = global
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -505,20 +545,28 @@ export const quotes = sqliteTable(
   'quotes',
   {
     id: text('id').primaryKey(),
-    code: text('code').notNull().unique(),         // 'BG-CS1-AB12CD'
-    leadId: text('lead_id').notNull().references(() => leads.id),
-    variantId: text('variant_id').notNull().references(() => vehicleVariants.id),
-    branchId: text('branch_id').notNull().references(() => branches.id),
+    code: text('code').notNull().unique(), // 'BG-CS1-AB12CD'
+    leadId: text('lead_id')
+      .notNull()
+      .references(() => leads.id),
+    variantId: text('variant_id')
+      .notNull()
+      .references(() => vehicleVariants.id),
+    branchId: text('branch_id')
+      .notNull()
+      .references(() => branches.id),
     status: text('status').notNull().default('draft'),
     basePrice: integer('base_price').notNull(),
     totalDiscount: integer('total_discount').notNull().default(0),
     tradeInValue: integer('trade_in_value').notNull().default(0),
     finalPrice: integer('final_price').notNull(),
-    giftItems: text('gift_items'),                 // JSON
-    appliedPolicies: text('applied_policies'),     // JSON
+    giftItems: text('gift_items'), // JSON
+    appliedPolicies: text('applied_policies'), // JSON
     notes: text('notes'),
     validUntil: integer('valid_until').notNull(),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
     sentAt: integer('sent_at'),
     decidedAt: integer('decided_at'),
@@ -543,13 +591,23 @@ export const orders = sqliteTable(
   'orders',
   {
     id: text('id').primaryKey(),
-    code: text('code').notNull().unique(),              // 'DH-CS1-AB12CD'
+    code: text('code').notNull().unique(), // 'DH-CS1-AB12CD'
     quoteId: text('quote_id').references(() => quotes.id), // nullable
-    leadId: text('lead_id').notNull().references(() => leads.id),
-    customerId: text('customer_id').notNull().references(() => customers.id),
-    variantId: text('variant_id').notNull().references(() => vehicleVariants.id),
-    branchId: text('branch_id').notNull().references(() => branches.id),
-    assignedSaleId: text('assigned_sale_id').notNull().references(() => users.id),
+    leadId: text('lead_id')
+      .notNull()
+      .references(() => leads.id),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    variantId: text('variant_id')
+      .notNull()
+      .references(() => vehicleVariants.id),
+    branchId: text('branch_id')
+      .notNull()
+      .references(() => branches.id),
+    assignedSaleId: text('assigned_sale_id')
+      .notNull()
+      .references(() => users.id),
 
     status: text('status').notNull().default('draft'), // 'draft'|'deposited'|'delivered'|'completed'|'cancelled'
 
@@ -560,14 +618,16 @@ export const orders = sqliteTable(
     finalPrice: integer('final_price').notNull(),
     depositAmount: integer('deposit_amount').notNull().default(0),
     remainingAmount: integer('remaining_amount').notNull().default(0),
-    paymentMethod: text('payment_method'),             // 'cash'|'transfer'|'installment' (free text snapshot)
+    paymentMethod: text('payment_method'), // 'cash'|'transfer'|'installment' (free text snapshot)
 
-    giftItems: text('gift_items'),                     // JSON snapshot
-    appliedPolicies: text('applied_policies'),         // JSON snapshot
-    vin: text('vin'),                                  // entered on delivered
+    giftItems: text('gift_items'), // JSON snapshot
+    appliedPolicies: text('applied_policies'), // JSON snapshot
+    vin: text('vin'), // entered on delivered
     notes: text('notes'),
 
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
     depositedAt: integer('deposited_at'),
     deliveredAt: integer('delivered_at'),
@@ -601,12 +661,14 @@ export const kpiTargets = sqliteTable(
   'kpi_targets',
   {
     id: text('id').primaryKey(),
-    period: text('period').notNull(),                  // 'YYYY-MM'
-    scope: text('scope').notNull(),                    // 'sale' | 'branch'
-    scopeId: text('scope_id').notNull(),               // user_id or branch_id
-    metric: text('metric').notNull(),                  // 'orders_count' | 'revenue'
+    period: text('period').notNull(), // 'YYYY-MM'
+    scope: text('scope').notNull(), // 'sale' | 'branch'
+    scopeId: text('scope_id').notNull(), // user_id or branch_id
+    metric: text('metric').notNull(), // 'orders_count' | 'revenue'
     targetValue: integer('target_value').notNull(),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -626,20 +688,24 @@ export const tasks = sqliteTable(
   'tasks',
   {
     id: text('id').primaryKey(),
-    type: text('type').notNull(),                           // 'call' | 'test_drive' | 'delivery' | 'follow_up' | 'other'
+    type: text('type').notNull(), // 'call' | 'test_drive' | 'delivery' | 'follow_up' | 'other'
     title: text('title').notNull(),
     description: text('description'),
-    status: text('status').notNull().default('pending'),    // 'pending' | 'done' | 'overdue' | 'cancelled'
+    status: text('status').notNull().default('pending'), // 'pending' | 'done' | 'overdue' | 'cancelled'
     dueAt: integer('due_at').notNull(),
-    assignedTo: text('assigned_to').notNull().references(() => users.id),
+    assignedTo: text('assigned_to')
+      .notNull()
+      .references(() => users.id),
     relatedLeadId: text('related_lead_id').references(() => leads.id),
     relatedOrderId: text('related_order_id').references(() => orders.id),
     relatedCustomerId: text('related_customer_id').references(() => customers.id),
     branchId: text('branch_id').references(() => branches.id), // snapshot from assignee at create
-    notifiedAt: integer('notified_at'),                    // when 1h reminder was enqueued
+    notifiedAt: integer('notified_at'), // when 1h reminder was enqueued
     doneAt: integer('done_at'),
     cancelledAt: integer('cancelled_at'),
-    createdBy: text('created_by').notNull().references(() => users.id),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

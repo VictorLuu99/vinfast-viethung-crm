@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCreateLead } from '@/hooks/useLeads';
-import { useSalesWithLoad } from '@/hooks/useSales';
+import { useSalesWithLoad, useMarketingUsers } from '@/hooks/useSales';
 import { useLeadSources } from '@/hooks/useLeadSources';
 import { useVehicleModels } from '@/hooks/useVehicleModels';
 import { useAuth } from '@/hooks/useAuth';
@@ -47,6 +47,8 @@ export function CreateLeadDialog() {
   const [sourceId, setSourceId] = useState('fb_ads');
   const [priority, setPriority] = useState<'hot' | 'warm' | 'cold'>('warm');
   const [assignToSaleId, setAssignToSaleId] = useState<string>('');
+  const [assignedMktId, setAssignedMktId] = useState<string>('');
+  const [shift, setShift] = useState<'day' | 'night'>('day');
   const [status, setStatus] = useState<string>('uncontacted');
   const [receivedAt, setReceivedAt] = useState<string>(todayInput());
   const [vehicleModelIds, setVehicleModelIds] = useState<string[]>([]);
@@ -60,6 +62,7 @@ export function CreateLeadDialog() {
   const [error, setError] = useState<string | null>(null);
 
   const sales = useSalesWithLoad();
+  const marketing = useMarketingUsers();
   const sources = useLeadSources();
   const vehicleModels = useVehicleModels();
   const create = useCreateLead();
@@ -114,6 +117,8 @@ export function CreateLeadDialog() {
     setSourceId('fb_ads');
     setPriority('warm');
     setAssignToSaleId('');
+    setAssignedMktId('');
+    setShift('day');
     setStatus('uncontacted');
     setReceivedAt(todayInput());
     setVehicleModelIds([]);
@@ -155,6 +160,8 @@ export function CreateLeadDialog() {
         saleNote: saleNote.trim() || null,
         adminNote: adminNote.trim() || null,
         assignToSaleId: assignToSaleId || null,
+        assignedMktId: assignedMktId || null,
+        shift,
       });
       setOpen(false);
       resetForm();
@@ -250,6 +257,38 @@ export function CreateLeadDialog() {
               </select>
             </div>
           )}
+
+          {!isSale && (
+            <div>
+              <Label htmlFor="mkt">MKT phụ trách</Label>
+              <select
+                id="mkt"
+                className="w-full rounded-md border px-3 py-2 text-sm"
+                value={assignedMktId}
+                onChange={(e) => setAssignedMktId(e.target.value)}
+              >
+                <option value="">— Không gán —</option>
+                {(marketing.data?.users ?? []).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.displayName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="shift">Ca</Label>
+            <select
+              id="shift"
+              className="w-full rounded-md border px-3 py-2 text-sm"
+              value={shift}
+              onChange={(e) => setShift(e.target.value as 'day' | 'night')}
+            >
+              <option value="day">☀️ Ca ngày</option>
+              <option value="night">🌙 Ca tối</option>
+            </select>
+          </div>
 
           {/* Xe quan tâm — multi-select from catalog + free-text remainder */}
           <div>

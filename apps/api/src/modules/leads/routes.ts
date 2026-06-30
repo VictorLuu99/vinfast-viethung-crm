@@ -56,7 +56,11 @@ function deps(c: Context<{ Bindings: CloudflareBindings; Variables: RequestConte
     : undefined;
   // c.executionCtx throws when running outside a Workers runtime (e.g., unit tests).
   let executionCtx: { waitUntil(p: Promise<unknown>): void } | undefined;
-  try { executionCtx = c.executionCtx; } catch { /* not available in tests */ }
+  try {
+    executionCtx = c.executionCtx;
+  } catch {
+    /* not available in tests */
+  }
   return {
     db,
     leadsRepo: createLeadsRepo(db),
@@ -96,6 +100,8 @@ const importRowSchema = z.object({
   coordinatorName: z.string().nullable().optional(),
   vehicleNote: z.string().nullable().optional(),
   vehicleModelIds: z.array(z.string()).nullable().optional(),
+  assignedMktId: z.string().nullable().optional(),
+  shift: z.enum(['day', 'night']).nullable().optional(),
 });
 
 const bulkImportSchema = z.object({
