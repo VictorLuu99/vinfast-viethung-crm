@@ -17,8 +17,10 @@ let mockSales: Array<{
   activeLeadCount: number;
 }> = [];
 
-// Test seam: rows that the mocked xlsx.utils.sheet_to_json will return
-let mockSheetRows: Array<Record<string, unknown>> = [];
+// Test seam: array-of-arrays the mocked xlsx.utils.sheet_to_json will return.
+// parseFile reads with { header: 1 } and auto-detects the header row, so the first
+// inner array is the header and the rest are data rows.
+let mockSheetRows: unknown[][] = [];
 
 vi.mock('xlsx', () => ({
   read: vi.fn(() => ({
@@ -96,8 +98,9 @@ describe('ImportLeadsDialog', () => {
       { id: 's-free', displayName: 'Sale Free', branchId: 'cs2', activeLeadCount: 1 },
     ];
     mockSheetRows = [
-      { SDT: '0901111111', 'Họ tên': 'Nguyen A' },
-      { SDT: '0902222222', 'Họ tên': 'Nguyen B' },
+      ['SĐT', 'Họ tên'],
+      ['0901111111', 'Nguyen A'],
+      ['0902222222', 'Nguyen B'],
     ];
 
     renderWithClient(<ImportLeadsDialog />);
@@ -140,8 +143,9 @@ describe('ImportLeadsDialog', () => {
       { id: 's-free', displayName: 'Sale Free', branchId: 'cs2', activeLeadCount: 1 },
     ];
     mockSheetRows = [
-      { SDT: '0901111111' },
-      { SDT: '0902222222' },
+      ['SĐT', 'Họ tên'],
+      ['0901111111', ''],
+      ['0902222222', ''],
     ];
 
     renderWithClient(<ImportLeadsDialog />);
@@ -166,11 +170,12 @@ describe('ImportLeadsDialog', () => {
     ];
     // First file: 5 rows
     mockSheetRows = [
-      { SDT: '0901111111' },
-      { SDT: '0902222222' },
-      { SDT: '0903333333' },
-      { SDT: '0904444444' },
-      { SDT: '0905555555' },
+      ['SĐT', 'Họ tên'],
+      ['0901111111', ''],
+      ['0902222222', ''],
+      ['0903333333', ''],
+      ['0904444444', ''],
+      ['0905555555', ''],
     ];
 
     renderWithClient(<ImportLeadsDialog />);
@@ -178,7 +183,7 @@ describe('ImportLeadsDialog', () => {
     await uploadFakeFile();
 
     // Auto-fill: every row defaults to least-loaded (s-free)
-    let rowSelects = await screen.findAllByTestId(/row-sale-select-/);
+    const rowSelects = await screen.findAllByTestId(/row-sale-select-/);
     expect(rowSelects).toHaveLength(5);
     await waitFor(() => {
       expect((rowSelects[2] as HTMLSelectElement).value).toBe('s-free');
@@ -192,9 +197,10 @@ describe('ImportLeadsDialog', () => {
 
     // Now upload a *different* file with only 3 rows
     mockSheetRows = [
-      { SDT: '0908888881' },
-      { SDT: '0908888882' },
-      { SDT: '0908888883' },
+      ['SĐT', 'Họ tên'],
+      ['0908888881', ''],
+      ['0908888882', ''],
+      ['0908888883', ''],
     ];
     await uploadFakeFile();
 
@@ -216,7 +222,10 @@ describe('ImportLeadsDialog', () => {
   it('marketing user: no sales available → Import disabled', async () => {
     mockUser = { id: 'u-mkt', role: 'marketing', branchId: null };
     mockSales = [];
-    mockSheetRows = [{ SDT: '0901111111' }];
+    mockSheetRows = [
+      ['SĐT', 'Họ tên'],
+      ['0901111111', ''],
+    ];
 
     renderWithClient(<ImportLeadsDialog />);
     await userEvent.click(screen.getByRole('button', { name: /import excel/i }));

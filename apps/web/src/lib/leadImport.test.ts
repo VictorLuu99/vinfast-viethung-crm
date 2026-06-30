@@ -6,6 +6,7 @@ import {
   parseSource,
   parsePriority,
   matchVehicles,
+  matchSale,
 } from './leadImport';
 
 describe('normalizeVi', () => {
@@ -124,5 +125,50 @@ describe('matchVehicles', () => {
   it('handles empty', () => {
     expect(matchVehicles('', models)).toEqual({ vehicleModelIds: [], vehicleNote: null });
     expect(matchVehicles(null, models)).toEqual({ vehicleModelIds: [], vehicleNote: null });
+  });
+});
+
+describe('matchSale', () => {
+  // Mirrors real system sale displayNames (incl. branch suffix and occasional honorific).
+  const sales = [
+    { id: 'u-hao', displayName: 'Chị Hảo - CS1', branchId: 'cs1' },
+    { id: 'u-hongngoc', displayName: 'Hồng Ngọc - CS1', branchId: 'cs1' },
+    { id: 'u-phuong', displayName: 'Phương - CS1', branchId: 'cs1' },
+    { id: 'u-thanhtoan', displayName: 'Thanh Toan - CS2', branchId: 'cs2' },
+    { id: 'u-thanhthanh', displayName: 'Thanh Thanh - CS2', branchId: 'cs2' },
+    { id: 'u-hatrang', displayName: 'Hà Trang - CS2', branchId: 'cs2' },
+    { id: 'u-huyen', displayName: 'Nguyễn Huyền - CS5', branchId: 'cs5' },
+    { id: 'u-thuha', displayName: 'Thu Hà - CS4', branchId: 'cs4' },
+    { id: 'u-yumi', displayName: 'My Yumi - CS4', branchId: 'cs4' },
+    { id: 'u-quach', displayName: 'Quách Đạt - CS6', branchId: 'cs6' },
+    { id: 'u-thien', displayName: 'Nguyễn Thiện - CS6', branchId: 'cs6' },
+  ];
+
+  it('matches via token-subset when a middle name differs', () => {
+    // sheet "Quách Thế Đạt" → system "Quách Đạt"
+    expect(matchSale('Quách Thế Đạt - CS6', sales)).toBe('u-quach');
+  });
+
+  it('matches with honorific + branch suffix stripped', () => {
+    expect(matchSale('Chị Hồng Ngọc - CS1', sales)).toBe('u-hongngoc');
+    expect(matchSale('Nguyễn Huyền - CS5', sales)).toBe('u-huyen');
+    expect(matchSale('Chị Hảo - CS1', sales)).toBe('u-hao');
+  });
+
+  it('matches by partial name within the branch', () => {
+    expect(matchSale('Chị Trang - CS2', sales)).toBe('u-hatrang');
+    expect(matchSale('Yumi - CS4', sales)).toBe('u-yumi');
+    expect(matchSale('Chị Hà - CS4', sales)).toBe('u-thuha');
+  });
+
+  it('returns undefined when ambiguous (do not guess)', () => {
+    // "Thanh" matches both "Thanh Toan" and "Thanh Thanh" in CS2.
+    expect(matchSale('Chị Thanh - CS2', sales)).toBeUndefined();
+  });
+
+  it('returns undefined when no candidate matches', () => {
+    expect(matchSale('Dương Suri - CS3', sales)).toBeUndefined();
+    expect(matchSale('', sales)).toBeUndefined();
+    expect(matchSale(null, sales)).toBeUndefined();
   });
 });

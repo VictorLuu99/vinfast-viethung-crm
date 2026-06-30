@@ -16,6 +16,7 @@ import {
   parseSource,
   parsePriority,
   matchVehicles,
+  matchSale,
 } from '@/lib/leadImport';
 
 /** Raw cell values read from the sheet (mostly untouched strings; receivedAt kept as-is). */
@@ -35,7 +36,7 @@ interface ParsedRow {
   _error?: string;
 }
 
-/** Row after deriving structured values against the catalog/source lists. */
+/** Row after deriving structured values against the catalog/source/sale lists. */
 interface DerivedRow {
   sourceId: string | undefined;
   priority: 'hot' | 'warm' | 'cold' | undefined;
@@ -43,6 +44,7 @@ interface DerivedRow {
   receivedAt: number | undefined;
   vehicleModelIds: string[];
   vehicleNote: string | null;
+  matchedSaleId: string | undefined;
 }
 
 interface ImportResult {
@@ -95,20 +97,36 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
   const ws = wb.Sheets[wb.SheetNames[0]!];
   if (!ws) return [];
 
-  const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
-  if (raw.length === 0) return [];
+  // Read as array-of-arrays (raw) so we can skip banner/title rows and keep Excel date serials.
+  const aoa = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '', raw: true });
+  if (aoa.length === 0) return [];
 
-  const firstRow = raw[0]!;
-  const columnMap: Record<string, keyof ParsedRow> = {};
-  for (const key of Object.keys(firstRow)) {
-    const mapped = mapColumnName(key);
-    if (mapped) columnMap[key] = mapped;
+  // Detect the header row: the first row (within the first few) that maps ≥2 known columns.
+  // This skips the spreadsheet's merged title banner ("DỮ LIỆU KHÁCH HÀNG THÁNG …").
+  let headerIdx = -1;
+  let colMap: Record<number, keyof ParsedRow> = {};
+  for (let i = 0; i < Math.min(aoa.length, 10); i++) {
+    const row = Array.isArray(aoa[i]) ? (aoa[i] as unknown[]) : [];
+    const m: Record<number, keyof ParsedRow> = {};
+    row.forEach((cell, idx) => {
+      if (cell === null || cell === undefined || cell === '') return;
+      const mapped = mapColumnName(String(cell));
+      if (mapped) m[idx] = mapped;
+    });
+    if (Object.keys(m).length >= 2) {
+      headerIdx = i;
+      colMap = m;
+      break;
+    }
   }
+  if (headerIdx === -1) return [];
 
-  return raw.map((row) => {
+  const out: ParsedRow[] = [];
+  for (let i = headerIdx + 1; i < aoa.length; i++) {
+    const row = Array.isArray(aoa[i]) ? (aoa[i] as unknown[]) : [];
     const mapped = emptyRow();
-    for (const [original, field] of Object.entries(columnMap)) {
-      const val = row[original];
+    for (const [idxStr, field] of Object.entries(colMap)) {
+      const val = row[Number(idxStr)];
       if (val === undefined || val === null || val === '') continue;
       if (field === 'rawReceivedAt') {
         // Keep the original cell value (Excel serial number or string) for date parsing.
@@ -117,9 +135,14 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
         (mapped as unknown as Record<string, unknown>)[field] = String(val).trim();
       }
     }
+    // Ignore fully-blank padding rows; flag rows that have data but no phone.
+    const hasAnyData =
+      mapped.phone || mapped.fullName || mapped.rawSource || mapped.rawVehicle || mapped.rawStatus;
+    if (!hasAnyData) continue;
     if (!mapped.phone) mapped._error = 'Thiếu SĐT';
-    return mapped;
-  });
+    out.push(mapped);
+  }
+  return out;
 }
 
 export function ImportLeadsDialog() {
@@ -151,6 +174,16 @@ export function ImportLeadsDialog() {
     () => (sources.data ?? []).map((s) => ({ id: s.id, name: s.name })),
     [sources.data],
   );
+  // Stable pool for sale-name matching: all sales the actor may assign to (branch-scoped for admin).
+  const matchSalePool = useMemo(
+    () =>
+      (sales.data?.sales ?? [])
+        .filter((s) => user?.role !== 'admin' || s.branchId === user.branchId)
+        .map((s) => ({ id: s.id, displayName: s.displayName, branchId: s.branchId })),
+    // Key on the inner array, not sales.data — react-query keeps the array stable, but a fresh
+    // wrapper object each render would otherwise churn `derived` and loop the auto-fill effect.
+    [sales.data?.sales, user?.role, user?.branchId],
+  );
 
   // Derive structured values per row whenever rows or reference data change.
   const derived = useMemo<DerivedRow[]>(
@@ -164,22 +197,23 @@ export function ImportLeadsDialog() {
           receivedAt: parseReceivedAt(r.rawReceivedAt),
           vehicleModelIds: vehicle.vehicleModelIds,
           vehicleNote: vehicle.vehicleNote,
+          matchedSaleId: matchSale(r.saleNameHint, matchSalePool),
         };
       }),
-    [rows, activeModels, sourceList],
+    [rows, activeModels, sourceList, matchSalePool],
   );
 
-  // Auto-fill rowSaleIds when rows or sales change.
+  // Auto-fill rowSaleIds: prefer the sale matched from the sheet, else the least-loaded default.
   useEffect(() => {
     if (isSale || rows.length === 0 || !defaultSaleId) return;
     setRowSaleIds((prev) => {
       const next = { ...prev };
       rows.forEach((_, i) => {
-        if (!next[i]) next[i] = defaultSaleId;
+        if (!next[i]) next[i] = derived[i]?.matchedSaleId ?? defaultSaleId;
       });
       return next;
     });
-  }, [rows, defaultSaleId, isSale]);
+  }, [rows, defaultSaleId, isSale, derived]);
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -381,7 +415,15 @@ export function ImportLeadsDialog() {
                             <td className="px-2 py-1">
                               {d.receivedAt ? new Date(d.receivedAt).toLocaleDateString('vi-VN') : '—'}
                             </td>
-                            <td className="px-2 py-1 text-muted-foreground">{r.saleNameHint ?? '—'}</td>
+                            <td className="px-2 py-1 text-muted-foreground">
+                              {r.saleNameHint ? (
+                                <span title={d.matchedSaleId ? 'Đã khớp Sale' : 'Không khớp — chọn thủ công'}>
+                                  {r.saleNameHint} {d.matchedSaleId ? '✅' : '⚠️'}
+                                </span>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
                             <td className="px-2 py-1">
                               {!isSale && visibleSales.length > 0 ? (
                                 <select

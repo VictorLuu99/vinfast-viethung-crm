@@ -137,6 +137,68 @@ export function parseSource(
   return SOURCE_ALIASES[norm];
 }
 
+// Leading honorific words to strip from a sale name ("Chị Hảo" → "Hảo").
+const SALE_HONORIFICS = new Set(['chi', 'anh', 'co', 'chu', 'em', 'ban', 'a', 'c', 'e', 'o', 'ms', 'mr']);
+
+/** Normalize a sale label: drop the "- CSx" branch suffix and any leading honorific tokens. */
+function cleanSaleName(s: string): string {
+  const noBranch = normalizeVi(s)
+    .replace(/\s*-\s*cs\s*\d+\s*$/, '')
+    .replace(/\bcs\s*\d+\b/g, '')
+    .trim();
+  const tokens = noBranch.split(' ').filter(Boolean);
+  while (tokens.length > 1 && SALE_HONORIFICS.has(tokens[0]!)) tokens.shift();
+  return tokens.join(' ');
+}
+
+/** Extract a branch code like "cs2" from a sale label, if present. */
+function parseBranchCode(s: string): string | undefined {
+  const m = normalizeVi(s).match(/cs\s*(\d+)/);
+  return m ? `cs${m[1]}` : undefined;
+}
+
+/**
+ * Match a spreadsheet "Sale phụ trách" cell (e.g. "Chị Hồng Ngọc - CS1") to a sale id.
+ * Narrows to the branch in the label first, then matches by cleaned name (exact, then
+ * substring either direction). Returns undefined when zero or MORE THAN ONE candidate
+ * matches — ambiguity is left to manual selection so we never silently mis-assign a lead.
+ */
+export function matchSale(
+  raw: string | null | undefined,
+  sales: Array<{ id: string; displayName: string; branchId: string | null }>,
+): string | undefined {
+  if (!raw) return undefined;
+  const name = cleanSaleName(String(raw));
+  if (!name) return undefined;
+
+  const branch = parseBranchCode(String(raw));
+  let pool = sales;
+  if (branch) {
+    const inBranch = sales.filter((s) => s.branchId === branch);
+    if (inBranch.length > 0) pool = inBranch;
+  }
+
+  const cands = pool.map((s) => ({ id: s.id, clean: cleanSaleName(s.displayName) }));
+  const exact = cands.filter((c) => c.clean === name);
+  if (exact.length === 1) return exact[0]!.id;
+  if (exact.length > 1) return undefined;
+
+  const partial = cands.filter((c) => c.clean.includes(name) || name.includes(c.clean));
+  if (partial.length === 1) return partial[0]!.id;
+  if (partial.length > 1) return undefined;
+
+  // Token-subset fallback: one name's words are a subset of the other's, e.g. sheet
+  // "Quách Thế Đạt" vs system "Quách Đạt". Only accept a unique match.
+  const nameTokens = new Set(name.split(' ').filter(Boolean));
+  const isSubset = (a: Set<string>, b: Set<string>) => [...a].every((t) => b.has(t));
+  const subset = cands.filter((c) => {
+    const ct = new Set(c.clean.split(' ').filter(Boolean));
+    if (ct.size === 0) return false;
+    return isSubset(ct, nameTokens) || isSubset(nameTokens, ct);
+  });
+  return subset.length === 1 ? subset[0]!.id : undefined;
+}
+
 const PRIORITY_ALIASES: Record<string, 'hot' | 'warm' | 'cold'> = {
   hot: 'hot',
   warm: 'warm',
