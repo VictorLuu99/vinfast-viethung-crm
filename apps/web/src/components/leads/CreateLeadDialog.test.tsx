@@ -68,6 +68,16 @@ vi.mock('@/hooks/useLeadSources', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useVehicleModels', () => ({
+  useVehicleModels: () => ({
+    data: [
+      { id: 'evo-grand', name: 'Evo Grand', category: null, basePrice: null, active: true, sortOrder: 1 },
+      { id: 'feliz-2025', name: 'Feliz 2025', category: null, basePrice: null, active: true, sortOrder: 2 },
+    ],
+    isLoading: false,
+  }),
+}));
+
 describe('CreateLeadDialog', () => {
   beforeEach(() => {
     mutateAsyncMock.mockClear();

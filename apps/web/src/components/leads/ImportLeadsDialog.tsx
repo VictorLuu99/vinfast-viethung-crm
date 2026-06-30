@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -7,17 +7,42 @@ import { api } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useSalesWithLoad } from '@/hooks/useSales';
+import { useLeadSources } from '@/hooks/useLeadSources';
+import { useVehicleModels } from '@/hooks/useVehicleModels';
+import { STATUS_LABELS } from './status';
+import {
+  parseStatus,
+  parseReceivedAt,
+  parseSource,
+  parsePriority,
+  matchVehicles,
+} from '@/lib/leadImport';
 
+/** Raw cell values read from the sheet (mostly untouched strings; receivedAt kept as-is). */
 interface ParsedRow {
   phone: string;
   fullName: string | null;
   area: string | null;
-  sourceId: string | null;
-  priority: string | null;
+  rawSource: string | null;
+  rawPriority: string | null;
+  rawStatus: string | null;
+  rawReceivedAt: unknown;
+  rawVehicle: string | null;
+  coordinatorName: string | null;
+  saleNameHint: string | null;
   adminNote: string | null;
   saleNote: string | null;
-  assignToSaleId: string | null;
   _error?: string;
+}
+
+/** Row after deriving structured values against the catalog/source lists. */
+interface DerivedRow {
+  sourceId: string | undefined;
+  priority: 'hot' | 'warm' | 'cold' | undefined;
+  status: string | undefined;
+  receivedAt: number | undefined;
+  vehicleModelIds: string[];
+  vehicleNote: string | null;
 }
 
 interface ImportResult {
@@ -27,19 +52,42 @@ interface ImportResult {
   errors: Array<{ row: number; phone: string; error: string }>;
 }
 
-// Map common Vietnamese column names to our fields
-function mapColumnName(col: string): string | null {
+// Map common Vietnamese column names to our raw fields.
+function mapColumnName(col: string): keyof ParsedRow | null {
   const normalized = col.trim().toLowerCase().replace(/\s+/g, ' ');
-  const mapping: Record<string, string> = {
-    'sdt': 'phone', 'số điện thoại': 'phone', 'sđt': 'phone', 'phone': 'phone', 'điện thoại': 'phone',
-    'họ tên': 'fullName', 'tên': 'fullName', 'ho ten': 'fullName', 'name': 'fullName', 'full name': 'fullName',
-    'khu vực': 'area', 'khu vuc': 'area', 'area': 'area', 'địa chỉ': 'area',
-    'nguồn': 'sourceId', 'nguon': 'sourceId', 'source': 'sourceId',
-    'ưu tiên': 'priority', 'uu tien': 'priority', 'priority': 'priority',
-    'ghi chú': 'adminNote', 'ghi chu': 'adminNote', 'note': 'adminNote', 'ghi chú admin': 'adminNote',
-    'ghi chú sale': 'saleNote', 'sale note': 'saleNote',
+  const mapping: Record<string, keyof ParsedRow> = {
+    sdt: 'phone', 'số điện thoại': 'phone', sđt: 'phone', phone: 'phone', 'điện thoại': 'phone',
+    'họ tên': 'fullName', tên: 'fullName', 'ho ten': 'fullName', name: 'fullName', 'full name': 'fullName',
+    'khu vực': 'area', 'khu vuc': 'area', area: 'area', 'địa chỉ': 'area',
+    nguồn: 'rawSource', nguon: 'rawSource', source: 'rawSource',
+    'xe quan tâm': 'rawVehicle', 'xe quan tam': 'rawVehicle', xe: 'rawVehicle', vehicle: 'rawVehicle',
+    'ưu tiên': 'rawPriority', 'uu tien': 'rawPriority', priority: 'rawPriority',
+    'trạng thái': 'rawStatus', 'trang thai': 'rawStatus', status: 'rawStatus',
+    'ngày nhận': 'rawReceivedAt', 'ngay nhan': 'rawReceivedAt', 'ngày': 'rawReceivedAt', date: 'rawReceivedAt',
+    'phân công': 'coordinatorName', 'phan cong': 'coordinatorName',
+    'sale phụ trách': 'saleNameHint', 'sale phu trach': 'saleNameHint', sale: 'saleNameHint',
+    'nhân viên': 'saleNameHint', 'nhan vien': 'saleNameHint',
+    'ghi chú': 'adminNote', 'ghi chu': 'adminNote', note: 'adminNote', 'ghi chú admin': 'adminNote',
+    'ghi chú sale': 'saleNote', 'sale note': 'saleNote', 'ghi chu sale': 'saleNote',
   };
   return mapping[normalized] ?? null;
+}
+
+function emptyRow(): ParsedRow {
+  return {
+    phone: '',
+    fullName: null,
+    area: null,
+    rawSource: null,
+    rawPriority: null,
+    rawStatus: null,
+    rawReceivedAt: null,
+    rawVehicle: null,
+    coordinatorName: null,
+    saleNameHint: null,
+    adminNote: null,
+    saleNote: null,
+  };
 }
 
 function parseFile(data: ArrayBuffer): ParsedRow[] {
@@ -50,35 +98,26 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
   const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
   if (raw.length === 0) return [];
 
-  // Map columns
   const firstRow = raw[0]!;
-  const columnMap: Record<string, string> = {};
+  const columnMap: Record<string, keyof ParsedRow> = {};
   for (const key of Object.keys(firstRow)) {
     const mapped = mapColumnName(key);
     if (mapped) columnMap[key] = mapped;
   }
 
   return raw.map((row) => {
-    const mapped: ParsedRow = {
-      phone: '',
-      fullName: null,
-      area: null,
-      sourceId: null,
-      priority: null,
-      adminNote: null,
-      saleNote: null,
-      assignToSaleId: null,
-    };
+    const mapped = emptyRow();
     for (const [original, field] of Object.entries(columnMap)) {
       const val = row[original];
-      if (val !== undefined && val !== null && val !== '') {
+      if (val === undefined || val === null || val === '') continue;
+      if (field === 'rawReceivedAt') {
+        // Keep the original cell value (Excel serial number or string) for date parsing.
+        mapped.rawReceivedAt = val;
+      } else {
         (mapped as unknown as Record<string, unknown>)[field] = String(val).trim();
       }
     }
-    // Validate phone
-    if (!mapped.phone) {
-      mapped._error = 'Thiếu SĐT';
-    }
+    if (!mapped.phone) mapped._error = 'Thiếu SĐT';
     return mapped;
   });
 }
@@ -93,6 +132,8 @@ export function ImportLeadsDialog() {
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const sales = useSalesWithLoad();
+  const sources = useLeadSources();
+  const vehicleModels = useVehicleModels();
   const [rowSaleIds, setRowSaleIds] = useState<Record<number, string>>({});
   const [bulkSaleId, setBulkSaleId] = useState<string>('');
   const isSale = user?.role === 'sale';
@@ -102,9 +143,33 @@ export function ImportLeadsDialog() {
     .sort((a, b) => a.activeLeadCount - b.activeLeadCount);
   const defaultSaleId = visibleSales[0]?.id;
 
+  const activeModels = useMemo(
+    () => (vehicleModels.data ?? []).filter((m) => m.active),
+    [vehicleModels.data],
+  );
+  const sourceList = useMemo(
+    () => (sources.data ?? []).map((s) => ({ id: s.id, name: s.name })),
+    [sources.data],
+  );
+
+  // Derive structured values per row whenever rows or reference data change.
+  const derived = useMemo<DerivedRow[]>(
+    () =>
+      rows.map((r) => {
+        const vehicle = matchVehicles(r.rawVehicle, activeModels);
+        return {
+          sourceId: parseSource(r.rawSource, sourceList),
+          priority: parsePriority(r.rawPriority),
+          status: parseStatus(r.rawStatus),
+          receivedAt: parseReceivedAt(r.rawReceivedAt),
+          vehicleModelIds: vehicle.vehicleModelIds,
+          vehicleNote: vehicle.vehicleNote,
+        };
+      }),
+    [rows, activeModels, sourceList],
+  );
+
   // Auto-fill rowSaleIds when rows or sales change.
-  // Depend on stable primitive (defaultSaleId) instead of visibleSales array
-  // to avoid effect over-firing.
   useEffect(() => {
     if (isSale || rows.length === 0 || !defaultSaleId) return;
     setRowSaleIds((prev) => {
@@ -155,13 +220,19 @@ export function ImportLeadsDialog() {
     setImporting(true);
     try {
       const payload = rows
-        .filter((r, i) => !r._error && (isSale || !!rowSaleIds[i]))
-        .map((r, i) => ({
+        .map((r, i) => ({ r, d: derived[i]!, i }))
+        .filter(({ r, i }) => !r._error && (isSale || !!rowSaleIds[i]))
+        .map(({ r, d, i }) => ({
           phone: r.phone,
           fullName: r.fullName,
           area: r.area,
-          sourceId: r.sourceId,
-          priority: r.priority,
+          sourceId: d.sourceId ?? null,
+          priority: d.priority ?? null,
+          status: d.status ?? null,
+          receivedAt: d.receivedAt ?? null,
+          coordinatorName: r.coordinatorName,
+          vehicleNote: d.vehicleNote,
+          vehicleModelIds: d.vehicleModelIds,
           adminNote: r.adminNote,
           saleNote: r.saleNote,
           assignToSaleId: isSale ? null : rowSaleIds[i] ?? null,
@@ -195,12 +266,21 @@ export function ImportLeadsDialog() {
   const errorCount = rows.filter((r) => r._error).length;
   const missingSale = !isSale && rows.some((r, i) => !r._error && !rowSaleIds[i]);
 
+  function vehicleLabel(d: DerivedRow): string {
+    const names = d.vehicleModelIds
+      .map((id) => activeModels.find((m) => m.id === id)?.name)
+      .filter(Boolean);
+    const parts = [...names];
+    if (d.vehicleNote) parts.push(d.vehicleNote);
+    return parts.length ? parts.join(', ') : '—';
+  }
+
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
       <DialogTrigger asChild>
         <Button variant="outline">Import Excel</Button>
       </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Import Lead từ Excel/CSV</DialogTitle>
         </DialogHeader>
@@ -209,8 +289,9 @@ export function ImportLeadsDialog() {
           <div className="space-y-4">
             <div>
               <p className="text-sm text-muted-foreground mb-2">
-                Upload file Excel (.xlsx) hoặc CSV. Cột cần có: <strong>SDT</strong> (bắt buộc), Họ tên, Khu vực, Nguồn, Ưu tiên, Ghi chú.
-                Các cột thiếu sẽ để trống cho nhập sau.
+                Upload file Excel (.xlsx) hoặc CSV. Cột nhận diện: <strong>SĐT</strong> (bắt buộc),
+                Họ tên, Khu vực, Nguồn, Xe quan tâm, Trạng thái, Ngày nhận, Phân công, Ưu tiên,
+                Ghi chú sale, Ghi chú admin. Các cột thiếu sẽ để trống cho nhập sau.
               </p>
               <input
                 ref={fileRef}
@@ -257,51 +338,75 @@ export function ImportLeadsDialog() {
                   <span className="text-muted-foreground">Tổng: {rows.length} dòng</span>
                 </div>
 
-                <div className="overflow-x-auto rounded-md border max-h-60">
+                <div className="overflow-x-auto rounded-md border max-h-72">
                   <table className="w-full text-xs">
                     <thead className="bg-muted/50 text-left sticky top-0">
                       <tr>
                         <th className="px-2 py-1">#</th>
-                        <th className="px-2 py-1">SDT</th>
+                        <th className="px-2 py-1">SĐT</th>
                         <th className="px-2 py-1">Họ tên</th>
                         <th className="px-2 py-1">Khu vực</th>
-                        <th className="px-2 py-1">Ưu tiên</th>
-                        <th className="px-2 py-1">Sale</th>
+                        <th className="px-2 py-1">Xe</th>
+                        <th className="px-2 py-1">Trạng thái</th>
+                        <th className="px-2 py-1">Ngày nhận</th>
+                        <th className="px-2 py-1">Sale (sheet)</th>
+                        <th className="px-2 py-1">Gán Sale</th>
                         <th className="px-2 py-1">Lỗi</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.slice(0, 100).map((r, i) => (
-                        <tr key={i} className={r._error ? 'bg-red-50' : 'border-t'}>
-                          <td className="px-2 py-1">{i + 1}</td>
-                          <td className="px-2 py-1 font-mono">{r.phone}</td>
-                          <td className="px-2 py-1">{r.fullName ?? '—'}</td>
-                          <td className="px-2 py-1">{r.area ?? '—'}</td>
-                          <td className="px-2 py-1">{r.priority ?? 'warm'}</td>
-                          <td className="px-2 py-1">
-                            {!isSale && visibleSales.length > 0 ? (
-                              <select
-                                data-testid={`row-sale-select-${i}`}
-                                className="rounded border px-1 py-0.5 text-xs"
-                                value={rowSaleIds[i] ?? ''}
-                                onChange={(e) =>
-                                  setRowSaleIds({ ...rowSaleIds, [i]: e.target.value })
-                                }
-                              >
-                                <option value="">—</option>
-                                {visibleSales.map((s) => (
-                                  <option key={s.id} value={s.id}>{s.displayName}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="px-2 py-1 text-red-600">
-                            {r._error ?? (!isSale && !rowSaleIds[i] ? 'Thiếu Sale' : '')}
-                          </td>
-                        </tr>
-                      ))}
+                      {rows.slice(0, 100).map((r, i) => {
+                        const d = derived[i]!;
+                        return (
+                          <tr key={i} className={r._error ? 'bg-red-50' : 'border-t'}>
+                            <td className="px-2 py-1">{i + 1}</td>
+                            <td className="px-2 py-1 font-mono">{r.phone}</td>
+                            <td className="px-2 py-1">{r.fullName ?? '—'}</td>
+                            <td className="px-2 py-1">{r.area ?? '—'}</td>
+                            <td className="px-2 py-1">{vehicleLabel(d)}</td>
+                            <td className="px-2 py-1">
+                              {d.status ? (
+                                STATUS_LABELS[d.status] ?? d.status
+                              ) : r.rawStatus ? (
+                                <span
+                                  className="text-amber-600"
+                                  title="Không nhận diện được trạng thái — sẽ để Chưa tiếp nhận"
+                                >
+                                  {r.rawStatus} ⚠️
+                                </span>
+                              ) : (
+                                'Chưa tiếp nhận'
+                              )}
+                            </td>
+                            <td className="px-2 py-1">
+                              {d.receivedAt ? new Date(d.receivedAt).toLocaleDateString('vi-VN') : '—'}
+                            </td>
+                            <td className="px-2 py-1 text-muted-foreground">{r.saleNameHint ?? '—'}</td>
+                            <td className="px-2 py-1">
+                              {!isSale && visibleSales.length > 0 ? (
+                                <select
+                                  data-testid={`row-sale-select-${i}`}
+                                  className="rounded border px-1 py-0.5 text-xs"
+                                  value={rowSaleIds[i] ?? ''}
+                                  onChange={(e) =>
+                                    setRowSaleIds({ ...rowSaleIds, [i]: e.target.value })
+                                  }
+                                >
+                                  <option value="">—</option>
+                                  {visibleSales.map((s) => (
+                                    <option key={s.id} value={s.id}>{s.displayName}</option>
+                                  ))}
+                                </select>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="px-2 py-1 text-red-600">
+                              {r._error ?? (!isSale && !rowSaleIds[i] ? 'Thiếu Sale' : '')}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                   {rows.length > 100 && (

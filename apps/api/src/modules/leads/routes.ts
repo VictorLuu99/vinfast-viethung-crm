@@ -9,6 +9,7 @@ import {
   addNoteInputSchema,
   listLeadsQuerySchema,
   closePurchaseInputSchema,
+  leadStatusSchema,
 } from '@crm/shared/schemas';
 import type { CloudflareBindings, RequestContext } from '../../env.js';
 import { requireAuth, getUser } from '../../middleware/requireAuth.js';
@@ -90,6 +91,11 @@ const importRowSchema = z.object({
   adminNote: z.string().nullable().optional(),
   saleNote: z.string().nullable().optional(),
   assignToSaleId: z.string().nullable().optional(),
+  status: leadStatusSchema.nullable().optional(),
+  receivedAt: z.number().int().positive().nullable().optional(),
+  coordinatorName: z.string().nullable().optional(),
+  vehicleNote: z.string().nullable().optional(),
+  vehicleModelIds: z.array(z.string()).nullable().optional(),
 });
 
 const bulkImportSchema = z.object({

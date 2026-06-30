@@ -13,6 +13,7 @@ import {
   assertCanAssign,
 } from './access.js';
 import { emitLeadAssigned, emitLeadPurchased, type LeadEventContext } from './events.js';
+import { deriveLeadTimestamps } from './leadTimestamps.js';
 import type {
   CreateLeadInput,
   ClosePurchaseInput,
@@ -132,7 +133,15 @@ export async function createLeadService(
     };
   }
 
-  // Insert lead — ALWAYS uncontacted, per spec 3.3 and 5.1
+  // Status defaults to 'uncontacted' for fresh leads, but may be set for historical imports.
+  const status = input.status ?? 'uncontacted';
+  const ts = deriveLeadTimestamps({
+    status,
+    receivedAt: input.receivedAt ?? null,
+    assigned: !!assignToSaleId,
+    now,
+  });
+
   const leadId = newId();
   const lead = await deps.leadsRepo.insertLead({
     id: leadId,
@@ -140,21 +149,29 @@ export async function createLeadService(
     branchId,
     assignedSaleId: assignToSaleId,
     sourceId: input.sourceId,
-    status: 'uncontacted',
+    status,
     priority: input.priority,
-    receivedAt: now,
-    assignedAt: assignToSaleId ? now : null,
-    acceptedAt: null,
-    lastStatusAt: now,
-    saleNote: null,
+    receivedAt: ts.receivedAt,
+    assignedAt: ts.assignedAt,
+    acceptedAt: ts.acceptedAt,
+    lastStatusAt: ts.lastStatusAt,
+    saleNote: input.saleNote ?? null,
     adminNote: input.adminNote ?? null,
-    closedAt: null,
+    coordinatorName: input.coordinatorName ?? null,
+    vehicleNote: input.vehicleNote ?? null,
+    closedAt: ts.closedAt,
     createdBy: actor.id,
     createdAt: now,
     updatedAt: now,
   });
 
   await deps.customersRepo.incrementLeadCount(customer.id);
+
+  // Keep customers.hasPurchased consistent when a lead is created directly in a purchased
+  // status (e.g. importing historical data). No price data here → no purchases record.
+  if (status === 'purchased') {
+    await deps.customersRepo.markPurchased(customer.id);
+  }
 
   if (input.vehicleModelIds && input.vehicleModelIds.length > 0) {
     await deps.leadsRepo.insertVehicleInterests(leadId, input.vehicleModelIds);

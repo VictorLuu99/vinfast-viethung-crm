@@ -6,6 +6,7 @@ import type { AppDb } from '../../lib/db.js';
 import type { AuthedUser } from '../../env.js';
 import { createLeadsRepo } from './repo.js';
 import { createCustomersRepo } from '../customers/repo.js';
+import { deriveLeadTimestamps } from './leadTimestamps.js';
 
 export interface ImportRow {
   phone: string;
@@ -16,6 +17,16 @@ export interface ImportRow {
   adminNote?: string | null;
   saleNote?: string | null;
   assignToSaleId?: string | null;
+  /** Optional initial status (for historical rows). Defaults to 'uncontacted'. */
+  status?: string | null;
+  /** Optional received-at timestamp in ms epoch (cột "NGÀY NHẬN"). Defaults to now. */
+  receivedAt?: number | null;
+  /** Người MKT/điều phối (cột "PHÂN CÔNG"). */
+  coordinatorName?: string | null;
+  /** Xe quan tâm dạng free-text không khớp danh mục (cột "XE QUAN TÂM"). */
+  vehicleNote?: string | null;
+  /** Vehicle models matched against the catalog → lead_vehicle_interests. */
+  vehicleModelIds?: string[] | null;
 }
 
 export interface ImportResult {
@@ -92,7 +103,14 @@ export async function bulkImportLeads(
         customerId,
       );
 
-      // Insert lead
+      // Insert lead — status/receivedAt may carry historical values from the sheet.
+      const status = row.status || 'uncontacted';
+      const ts = deriveLeadTimestamps({
+        status,
+        receivedAt: row.receivedAt ?? null,
+        assigned: !!assignToSaleId,
+        now,
+      });
       const leadId = newId();
       await leadsRepo.insertLead({
         id: leadId,
@@ -100,19 +118,32 @@ export async function bulkImportLeads(
         branchId,
         assignedSaleId: assignToSaleId,
         sourceId: row.sourceId || null,
-        status: 'uncontacted',
+        status,
         priority: (row.priority as 'hot' | 'warm' | 'cold') || 'warm',
-        receivedAt: now,
-        assignedAt: assignToSaleId ? now : null,
-        acceptedAt: null,
-        lastStatusAt: now,
+        receivedAt: ts.receivedAt,
+        assignedAt: ts.assignedAt,
+        acceptedAt: ts.acceptedAt,
+        lastStatusAt: ts.lastStatusAt,
         saleNote: row.saleNote?.trim() || null,
         adminNote: row.adminNote?.trim() || null,
-        closedAt: null,
+        coordinatorName: row.coordinatorName?.trim() || null,
+        vehicleNote: row.vehicleNote?.trim() || null,
+        closedAt: ts.closedAt,
         createdBy: actor.id,
         createdAt: now,
         updatedAt: now,
       });
+
+      if (row.vehicleModelIds && row.vehicleModelIds.length > 0) {
+        await leadsRepo.insertVehicleInterests(leadId, row.vehicleModelIds);
+      }
+
+      // A historical "Đã mua" row has no price/payment data in the sheet, so we can't
+      // synthesize a purchases record — but we must keep customers.hasPurchased consistent
+      // with the lead status, otherwise the customer flag and lead status disagree.
+      if (status === 'purchased') {
+        await customersRepo.markPurchased(customer.id);
+      }
 
       await customersRepo.incrementLeadCount(customer.id);
 

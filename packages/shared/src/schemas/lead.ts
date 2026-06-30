@@ -34,6 +34,15 @@ export const createLeadInputSchema = z.object({
   vehicleModelIds: z.array(idSchema).default([]),
   priority: prioritySchema.default('warm'),
   adminNote: z.string().max(2000).nullable().optional(),
+  saleNote: z.string().max(2000).nullable().optional(),
+  /** Optional initial status — for importing historical data. Defaults to 'uncontacted'. */
+  status: leadStatusSchema.optional(),
+  /** Optional received-at timestamp (ms epoch) — for importing historical data. Defaults to now. */
+  receivedAt: z.number().int().positive().optional(),
+  /** Người MKT/điều phối (cột "PHÂN CÔNG"). */
+  coordinatorName: z.string().max(100).nullable().optional(),
+  /** Xe quan tâm dạng free-text không khớp danh mục (cột "XE QUAN TÂM"). */
+  vehicleNote: z.string().max(500).nullable().optional(),
   assignToSaleId: idSchema.nullable().optional(),
   branchId: idSchema.nullable().optional(), // derived from assignee if not provided
   /** When client has seen a duplicate warning, they pass the existing customerId here to merge history */

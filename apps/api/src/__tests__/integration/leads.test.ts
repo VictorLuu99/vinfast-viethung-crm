@@ -611,4 +611,138 @@ describe('POST /api/v1/leads/bulk-import', () => {
     const body = (await res.json()) as { created: number };
     expect(body.created).toBe(1);
   });
+
+  it('imports historical row with status, receivedAt, coordinator, vehicleNote and vehicle interest', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const receivedAt = Date.UTC(2026, 4, 10); // 10 May 2026
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          {
+            phone: '0811223344',
+            fullName: 'Historical Lead',
+            sourceId: 'fb_ads',
+            status: 'visited',
+            receivedAt,
+            coordinatorName: 'Ngân',
+            vehicleNote: 'Trả góp',
+            vehicleModelIds: ['feliz-2025'],
+            assignToSaleId: seeds.saleCs1A.id,
+          },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { created: number };
+    expect(body.created).toBe(1);
+
+    const listRes = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads');
+    const listBody = (await listRes.json()) as {
+      leads: Array<{ lead: { id: string; status: string; receivedAt: number }; customer: { phone: string } }>;
+    };
+    const item = listBody.leads.find((l) => l.customer.phone === '+84811223344');
+    expect(item).toBeDefined();
+    expect(item!.lead.status).toBe('visited');
+    expect(item!.lead.receivedAt).toBe(receivedAt);
+
+    // Detail carries coordinator, vehicleNote, and vehicle interest.
+    const detailRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${item!.lead.id}`);
+    const detail = (await detailRes.json()) as {
+      lead: { coordinatorName: string | null; vehicleNote: string | null; acceptedAt: number | null };
+      vehicleModelIds: string[];
+    };
+    expect(detail.lead.coordinatorName).toBe('Ngân');
+    expect(detail.lead.vehicleNote).toBe('Trả góp');
+    expect(detail.lead.acceptedAt).toBe(receivedAt); // non-uncontacted → accepted
+    expect(detail.vehicleModelIds).toContain('feliz-2025');
+  });
+
+  it('import with terminal status sets closedAt', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const receivedAt = Date.UTC(2026, 3, 1);
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          { phone: '0812345670', fullName: 'Bought', sourceId: 'fb_ads', status: 'purchased', receivedAt, assignToSaleId: seeds.saleCs1A.id },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const listRes = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/leads');
+    const listBody = (await listRes.json()) as {
+      leads: Array<{ lead: { id: string }; customer: { phone: string } }>;
+    };
+    const item = listBody.leads.find((l) => l.customer.phone === '+84812345670')!;
+    const detailRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${item.lead.id}`);
+    const detail = (await detailRes.json()) as { lead: { status: string; closedAt: number | null } };
+    expect(detail.lead.status).toBe('purchased');
+    expect(detail.lead.closedAt).toBe(receivedAt);
+
+    // Customer flag must stay consistent with the purchased status, even without price data.
+    const phoneRes = await authedFetch(app, env, seeds.marketing.id, '/api/v1/customers/by-phone?phone=0812345670');
+    const phoneBody = (await phoneRes.json()) as { customer: { hasPurchased: boolean } };
+    expect(phoneBody.customer.hasPurchased).toBe(true);
+  });
+});
+
+describe('POST /api/v1/leads — extended fields', () => {
+  it('creates a lead with historical status/receivedAt and new fields', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const receivedAt = Date.UTC(2026, 5, 1);
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0813000001',
+        fullName: 'Extended Create',
+        sourceId: 'fb_ads',
+        status: 'considering',
+        receivedAt,
+        coordinatorName: 'Dương',
+        vehicleNote: 'Xe học sinh',
+        saleNote: 'KH đang cân nhắc',
+        vehicleModelIds: ['feliz-2025'],
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { lead: { id: string; status: string; receivedAt: number; acceptedAt: number | null } };
+    expect(body.lead.status).toBe('considering');
+    expect(body.lead.receivedAt).toBe(receivedAt);
+    expect(body.lead.acceptedAt).toBe(receivedAt);
+
+    const detailRes = await authedFetch(app, env, seeds.saleCs1A.id, `/api/v1/leads/${body.lead.id}`);
+    const detail = (await detailRes.json()) as {
+      lead: { coordinatorName: string | null; vehicleNote: string | null; saleNote: string | null };
+      vehicleModelIds: string[];
+    };
+    expect(detail.lead.coordinatorName).toBe('Dương');
+    expect(detail.lead.vehicleNote).toBe('Xe học sinh');
+    expect(detail.lead.saleNote).toBe('KH đang cân nhắc');
+    expect(detail.vehicleModelIds).toContain('feliz-2025');
+  });
+
+  it('defaults to uncontacted/now when status & receivedAt omitted (back-compat)', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const before = Date.now();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phone: '0813000002',
+        fullName: 'Default Create',
+        sourceId: 'fb_ads',
+        assignToSaleId: seeds.saleCs1A.id,
+      }),
+    });
+    const body = (await res.json()) as { lead: { status: string; receivedAt: number; acceptedAt: number | null; closedAt: number | null } };
+    expect(body.lead.status).toBe('uncontacted');
+    expect(body.lead.receivedAt).toBeGreaterThanOrEqual(before);
+    expect(body.lead.acceptedAt).toBeNull();
+    expect(body.lead.closedAt).toBeNull();
+  });
 });

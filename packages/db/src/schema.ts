@@ -268,6 +268,10 @@ export const leads = sqliteTable(
     lastStatusAt: integer('last_status_at').notNull(),
     saleNote: text('sale_note'),
     adminNote: text('admin_note'),
+    /** Người MKT/điều phối đã phân bổ lead (cột "PHÂN CÔNG" trong bảng tính). Chỉ là nhãn text. */
+    coordinatorName: text('coordinator_name'),
+    /** Xe quan tâm dạng free-text không khớp danh mục xe (cột "XE QUAN TÂM"). */
+    vehicleNote: text('vehicle_note'),
     closedAt: integer('closed_at'),
     createdBy: text('created_by')
       .notNull()
