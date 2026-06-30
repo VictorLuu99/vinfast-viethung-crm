@@ -112,6 +112,51 @@ describe('users', () => {
     expect(linh!.activeLeadCount).toBe(1); // seeded lead
   });
 
+  it('super_admin can edit a user (name + role), username unchanged', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.superAdmin.id,
+      `/api/v1/users/${seeds.saleCs1A.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fullName: 'Đổi Tên', role: 'marketing', branchId: null }),
+      },
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it('admin can edit own sale name but cannot change their role', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const okRes = await authedFetch(
+      app,
+      env,
+      seeds.adminCs1.id,
+      `/api/v1/users/${seeds.saleCs1A.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fullName: 'Tên Mới' }),
+      },
+    );
+    expect(okRes.status).toBe(200);
+
+    const roleRes = await authedFetch(
+      app,
+      env,
+      seeds.adminCs1.id,
+      `/api/v1/users/${seeds.saleCs1A.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ role: 'marketing', branchId: null }),
+      },
+    );
+    expect(roleRes.status).toBe(403);
+  });
+
   it('sale cannot create users', async () => {
     const { app, env, seeds } = await setupTestApp();
     const res = await authedFetch(app, env, seeds.saleCs1A.id, '/api/v1/users', {

@@ -1,5 +1,5 @@
 import { newId } from '@crm/shared/utils/ulid';
-import { ConflictError, NotFoundError } from '../../lib/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.js';
 import { hashPassword } from '../../lib/password.js';
 import { assertCanCreateUser, assertCanManageUser } from './access.js';
 import type { UsersRepo } from './repo.js';
@@ -45,11 +45,29 @@ export async function updateUserService(
   deps: UsersServiceDeps,
   actor: AuthedUser,
   targetId: string,
-  patch: { fullName?: string; displayName?: string; phone?: string | null; branchId?: string | null; active?: boolean; isShow?: boolean },
+  patch: {
+    fullName?: string;
+    displayName?: string;
+    phone?: string | null;
+    role?: string;
+    branchId?: string | null;
+    active?: boolean;
+    isShow?: boolean;
+    telegramChatId?: string | null;
+  },
 ) {
   const target = await deps.repo.getById(targetId);
   if (!target) throw new NotFoundError('User not found');
   assertCanManageUser(actor, { id: target.id, role: target.role, branchId: target.branchId });
+
+  // Only super_admin may change a user's role or move them to another branch.
+  if (actor.role !== 'super_admin') {
+    if (patch.role !== undefined && patch.role !== target.role)
+      throw new ForbiddenError('Chỉ super_admin được đổi vai trò');
+    if (patch.branchId !== undefined && patch.branchId !== target.branchId)
+      throw new ForbiddenError('Chỉ super_admin được đổi cơ sở');
+  }
+
   await deps.repo.update(targetId, patch);
 }
 

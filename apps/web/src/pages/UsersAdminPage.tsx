@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Plus, RotateCcw, Archive } from 'lucide-react';
+import { Eye, EyeOff, Plus, RotateCcw, Archive, Pencil } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -38,11 +38,13 @@ function useBranches() {
 
 function UserMobileCard({
   u,
+  onEdit,
   onToggleActive,
   onResetPw,
   onArchive,
 }: {
   u: UserRow;
+  onEdit: () => void;
   onToggleActive: () => void;
   onResetPw: () => void;
   onArchive: () => void;
@@ -66,6 +68,10 @@ function UserMobileCard({
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={onEdit}>
+          <Pencil className="mr-1 h-3 w-3" />
+          Sửa
+        </Button>
         <Button variant="outline" size="sm" onClick={onToggleActive}>
           {u.active ? 'Tắt' : 'Bật'}
         </Button>
@@ -84,6 +90,122 @@ function UserMobileCard({
   );
 }
 
+type Branch = { id: string; code: string; name: string };
+
+const ALL_ROLES = ['super_admin', 'admin', 'marketing', 'sale'];
+
+// Edit dialog — CEO (super_admin) may edit anything except username; branch admins
+// may edit name/telegram of their own sale users (role & branch locked server-side).
+function EditUserDialog({
+  u,
+  branches,
+  isSuperAdmin,
+  onClose,
+}: {
+  u: UserRow;
+  branches: Branch[];
+  isSuperAdmin: boolean;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [fullName, setFullName] = useState(u.fullName);
+  const [displayName, setDisplayName] = useState(u.displayName);
+  const [role, setRole] = useState(u.role);
+  const [branchId, setBranchId] = useState(u.branchId ?? '');
+  const [telegramChatId, setTelegramChatId] = useState(u.telegramChatId ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  const telegramTrim = telegramChatId.trim();
+  const telegramValid = telegramTrim === '' ? true : /^\d{6,15}$/.test(telegramTrim);
+  const telegramError = !telegramValid ? 'Chat ID phải là số từ 6 đến 15 chữ số' : null;
+  const branchRequired = isSuperAdmin && (role === 'admin' || role === 'sale');
+  const branchOk = !branchRequired || !!branchId;
+
+  const mut = useMutation({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    mutationFn: (data: any) => api.patch(`/users/${u.id}`, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-users'] });
+      onClose();
+    },
+  });
+
+  async function handleSave() {
+    setError(null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const patch: any = {
+      fullName,
+      displayName: displayName || fullName,
+      telegramChatId: telegramTrim || null,
+    };
+    if (isSuperAdmin) {
+      patch.role = role;
+      patch.branchId = role === 'super_admin' || role === 'marketing' ? null : branchId || null;
+    }
+    try {
+      await mut.mutateAsync(patch);
+    } catch (err) {
+      if (err instanceof ApiError) setError(err.message);
+      else setError('Lỗi không xác định');
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Sửa nhân sự</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label>Username</Label>
+            <Input value={u.username} disabled className="font-mono" />
+            <p className="mt-1 text-xs text-muted-foreground">Không thể đổi username</p>
+          </div>
+          <div><Label>Họ tên *</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
+          <div><Label>Display name</Label><Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Tự tạo nếu để trống" /></div>
+          <div>
+            <Label>Vai trò</Label>
+            <select
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm disabled:opacity-60"
+              value={role}
+              disabled={!isSuperAdmin}
+              onChange={(e) => setRole(e.target.value)}
+            >
+              {(isSuperAdmin ? ALL_ROLES : [role]).map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </div>
+          {(role === 'admin' || role === 'sale') && (
+            <div>
+              <Label>Cơ sở{branchRequired && <span className="text-destructive"> *</span>}</Label>
+              <select
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm disabled:opacity-60"
+                value={branchId}
+                disabled={!isSuperAdmin}
+                onChange={(e) => setBranchId(e.target.value)}
+              >
+                <option value="">— Chọn cơ sở —</option>
+                {branches.map((b) => <option key={b.id} value={b.id}>{b.code} - {b.name}</option>)}
+              </select>
+            </div>
+          )}
+          <div>
+            <Label>Telegram Chat ID <span className="text-xs font-normal text-muted-foreground">(tuỳ chọn)</span></Label>
+            <Input value={telegramChatId} onChange={(e) => setTelegramChatId(e.target.value)} placeholder="vd: 123456789" inputMode="numeric" />
+            {telegramError && <p className="mt-1 text-sm text-destructive">{telegramError}</p>}
+          </div>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <Button
+            onClick={handleSave}
+            disabled={!fullName || !telegramValid || !branchOk || mut.isPending}
+            className="w-full"
+          >
+            {mut.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function UsersAdminPage() {
   const { user: me } = useAuth();
   const qc = useQueryClient();
@@ -94,6 +216,7 @@ export function UsersAdminPage() {
   const branches = useBranches();
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState(DEFAULT_PASSWORD);
   const [fullName, setFullName] = useState('');
@@ -279,6 +402,7 @@ export function UsersAdminPage() {
           <UserMobileCard
             key={u.id}
             u={u}
+            onEdit={() => setEditingUser(u)}
             onToggleActive={() => toggleActiveMut.mutate({ id: u.id, active: !u.active })}
             onResetPw={() => handleResetPw(u)}
             onArchive={() => handleArchive(u)}
@@ -318,6 +442,10 @@ export function UsersAdminPage() {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setEditingUser(u)}>
+                      <Pencil className="mr-1 h-3 w-3" />
+                      Sửa
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"
@@ -340,6 +468,16 @@ export function UsersAdminPage() {
           </tbody>
         </table>
       </div>
+
+      {editingUser && (
+        <EditUserDialog
+          key={editingUser.id}
+          u={editingUser}
+          branches={branches.data?.branches ?? []}
+          isSuperAdmin={isSuperAdmin}
+          onClose={() => setEditingUser(null)}
+        />
+      )}
     </div>
   );
 }

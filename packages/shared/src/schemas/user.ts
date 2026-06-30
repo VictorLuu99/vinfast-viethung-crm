@@ -43,15 +43,31 @@ export const createUserInputSchema = z
   );
 export type CreateUserInput = z.infer<typeof createUserInputSchema>;
 
-export const updateUserInputSchema = z.object({
-  fullName: z.string().min(1).max(100).optional(),
-  displayName: z.string().min(1).max(100).optional(),
-  phone: z.string().nullable().optional(),
-  branchId: idSchema.nullable().optional(),
-  active: z.boolean().optional(),
-  isShow: z.boolean().optional(),
-  telegramChatId: z.string().regex(/^\d{6,15}$/).nullable().optional(),
-});
+export const updateUserInputSchema = z
+  .object({
+    fullName: z.string().min(1).max(100).optional(),
+    displayName: z.string().min(1).max(100).optional(),
+    phone: z.string().nullable().optional(),
+    role: roleSchema.optional(),
+    branchId: idSchema.nullable().optional(),
+    active: z.boolean().optional(),
+    isShow: z.boolean().optional(),
+    telegramChatId: z.string().regex(/^\d{6,15}$/).nullable().optional(),
+  })
+  // When role is being changed, branchId must match the role: super_admin/marketing
+  // have no branch; admin/sale require one. (Username is intentionally not editable.)
+  .refine(
+    (v) => {
+      if (v.role === undefined) return true;
+      const needsBranch = v.role === 'admin' || v.role === 'sale';
+      return needsBranch ? typeof v.branchId === 'string' : v.branchId === null;
+    },
+    {
+      message:
+        'super_admin và marketing không có cơ sở; admin và sale bắt buộc có cơ sở',
+      path: ['branchId'],
+    },
+  );
 
 export const resetPasswordInputSchema = z.object({
   newPassword: passwordSchema,
