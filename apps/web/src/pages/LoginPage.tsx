@@ -23,9 +23,7 @@ export function LoginPage() {
 
   useEffect(() => {
     if (user) {
-      if (user.mustChangePassword) {
-        navigate({ to: '/change-password' });
-      } else if (from) {
+      if (from) {
         // Use a hard navigation so query strings & route params are preserved as-is.
         window.location.replace(from);
       } else {

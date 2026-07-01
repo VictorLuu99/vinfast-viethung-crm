@@ -48,7 +48,7 @@ const changePasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/change-password',
   component: () => (
-    <ProtectedRoute allowMustChange>
+    <ProtectedRoute>
       <ChangePasswordPage />
     </ProtectedRoute>
   ),

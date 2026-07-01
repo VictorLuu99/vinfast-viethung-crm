@@ -4,11 +4,9 @@ import { Navigate } from '@tanstack/react-router';
 
 interface Props {
   children: ReactNode;
-  /** When true, allow access even if mustChangePassword=true (used by the change-password page itself). */
-  allowMustChange?: boolean;
 }
 
-export function ProtectedRoute({ children, allowMustChange }: Props) {
+export function ProtectedRoute({ children }: Props) {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -21,9 +19,6 @@ export function ProtectedRoute({ children, allowMustChange }: Props) {
     return <Navigate to="/login" search={safeFrom ? { from: safeFrom } : undefined} />;
   }
 
-  if (user.mustChangePassword && !allowMustChange) {
-    return <Navigate to="/change-password" />;
-  }
-
+  // Không còn ép đổi mật khẩu: đăng nhập xong vào thẳng dashboard.
   return <>{children}</>;
 }
