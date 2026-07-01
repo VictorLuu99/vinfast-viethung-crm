@@ -1,4 +1,4 @@
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, lt, sql } from 'drizzle-orm';
 import { leads, users, branches, customers, leadSources } from '@crm/db';
 import type { AppDb } from '../../lib/db.js';
 import { createNotificationsRepo } from './repo.js';
@@ -18,6 +18,12 @@ import {
 
 const TERMINAL_STATUSES = ['purchased', 'lost'];
 const HOT_EXCLUDED_STATUSES = ['purchased', 'lost', 'closing', 'deposit', 'installment'];
+
+// Each alerted lead costs ~7–9 D1 queries; a single Worker invocation caps at ~1000
+// subrequests. Cap how many leads we alert per cron tick (oldest-first) so a large backlog
+// can never overflow the limit. existsRecent() dedupes within 24h, so remaining leads are
+// alerted on subsequent ticks without duplicating. Stale + hot run in the same */15 invocation.
+const MAX_LEADS_PER_RUN = 40;
 
 async function buildLeadInfo(db: AppDb, lead: typeof leads.$inferSelect): Promise<LeadInfo> {
   const customer = await db.query.customers.findFirst({ where: eq(customers.id, lead.customerId) });
@@ -49,7 +55,9 @@ export async function checkStaleLeads(db: AppDb, _appUrl?: string): Promise<{ al
         lt(leads.lastStatusAt, cutoff),
         sql`${leads.assignedSaleId} IS NOT NULL`,
       ),
-    );
+    )
+    .orderBy(asc(leads.lastStatusAt))
+    .limit(MAX_LEADS_PER_RUN);
 
   let alerted = 0;
 
@@ -109,7 +117,9 @@ export async function checkHotLeads(db: AppDb, appUrl?: string): Promise<{ alert
         lt(leads.lastStatusAt, cutoff),
         sql`${leads.assignedSaleId} IS NOT NULL`,
       ),
-    );
+    )
+    .orderBy(asc(leads.lastStatusAt))
+    .limit(MAX_LEADS_PER_RUN);
 
   let alerted = 0;
 

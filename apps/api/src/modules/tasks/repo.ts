@@ -119,7 +119,10 @@ export function createTasksRepo(db: AppDb) {
             lte(tasks.dueAt, now + 3_600_000),
             isNull(tasks.notifiedAt),
           ),
-        );
+        )
+        // Safety cap: each row enqueues 1 insert; keep the cron well under the Worker
+        // subrequest limit. Unnotified rows spill to the next tick (notifiedAt stays null).
+        .limit(200);
       return rows.map((r) => ({
         id: r.id,
         type: r.type,
