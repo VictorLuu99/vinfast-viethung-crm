@@ -151,6 +151,7 @@ export function ImportLeadsDialog() {
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
@@ -277,13 +278,28 @@ export function ImportLeadsDialog() {
         return;
       }
 
-      const res = await api.post<ImportResult>('/leads/bulk-import', { rows: payload });
-      setResult(res);
+      // Each row triggers several D1 queries; a single Worker invocation caps at ~1000
+      // subrequests, so a large file (100+ rows) overflows. Split into small batches and
+      // call the endpoint sequentially, aggregating the results (offsetting error rows).
+      const BATCH_SIZE = 40;
+      const agg: ImportResult = { total: 0, created: 0, skipped: 0, errors: [] };
+      const batchCount = Math.ceil(payload.length / BATCH_SIZE);
+      for (let start = 0; start < payload.length; start += BATCH_SIZE) {
+        setProgress({ done: Math.floor(start / BATCH_SIZE) + 1, of: batchCount });
+        const batch = payload.slice(start, start + BATCH_SIZE);
+        const res = await api.post<ImportResult>('/leads/bulk-import', { rows: batch });
+        agg.total += res.total;
+        agg.created += res.created;
+        agg.skipped += res.skipped;
+        for (const e of res.errors) agg.errors.push({ ...e, row: e.row + start });
+      }
+      setResult(agg);
       qc.invalidateQueries({ queryKey: ['leads'] });
     } catch (err) {
       setError('Import failed: ' + (err as Error).message);
     } finally {
       setImporting(false);
+      setProgress(null);
     }
   }
 
@@ -498,7 +514,11 @@ export function ImportLeadsDialog() {
                   }
                   className="w-full"
                 >
-                  {importing ? 'Đang import...' : `Import ${validCount} lead`}
+                  {importing
+                    ? progress
+                      ? `Đang import… (đợt ${progress.done}/${progress.of})`
+                      : 'Đang import…'
+                    : `Import ${validCount} lead`}
                 </Button>
               </>
             )}
