@@ -2,7 +2,7 @@ import type { LeadListItem } from '@/hooks/useLeads';
 import { Badge } from '@/components/ui/badge';
 import { STATUS_LABELS, STATUS_COLORS, PRIORITY_EMOJI } from './status';
 import { cn } from '@/lib/utils';
-import { useMarketingUsers } from '@/hooks/useSales';
+import { useMarketingUsers, useSalesWithLoad } from '@/hooks/useSales';
 
 interface Props {
   items: LeadListItem[];
@@ -21,8 +21,9 @@ function MobileCard({
   lead,
   customer,
   mktName,
+  saleName,
   onOpen,
-}: LeadListItem & { mktName: string | null; onOpen: (id: string) => void }) {
+}: LeadListItem & { mktName: string | null; saleName: string | null; onOpen: (id: string) => void }) {
   const d = daysSince(lead.lastStatusAt);
   return (
     <div
@@ -45,6 +46,7 @@ function MobileCard({
         <span>{new Date(lead.receivedAt).toLocaleDateString('vi-VN')}</span>
         <span className={cn(d > 1 ? 'font-semibold text-red-600' : '')}>Tồn {d}d</span>
         <span>{shiftBadge(lead.shift)}</span>
+        <span>Sale: {saleName ?? 'Chưa gán'}</span>
         {mktName && <span>MKT: {mktName}</span>}
       </div>
     </div>
@@ -55,6 +57,9 @@ export function LeadList({ items, onOpen }: Props) {
   const marketing = useMarketingUsers();
   const mktById = new Map((marketing.data?.users ?? []).map((m) => [m.id, m.displayName]));
   const nameOf = (id: string | null) => (id ? (mktById.get(id) ?? null) : null);
+  const sales = useSalesWithLoad();
+  const saleById = new Map((sales.data?.sales ?? []).map((s) => [s.id, s.displayName]));
+  const saleNameOf = (id: string | null) => (id ? (saleById.get(id) ?? null) : null);
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border bg-card p-12 text-center">
@@ -74,6 +79,7 @@ export function LeadList({ items, onOpen }: Props) {
             lead={lead}
             customer={customer}
             mktName={nameOf(lead.assignedMktId)}
+            saleName={saleNameOf(lead.assignedSaleId)}
             onOpen={onOpen}
           />
         ))}
@@ -88,6 +94,7 @@ export function LeadList({ items, onOpen }: Props) {
               <th className="px-4 py-3 font-medium">Tên</th>
               <th className="px-4 py-3 font-medium">SĐT</th>
               <th className="px-4 py-3 font-medium">Trạng thái</th>
+              <th className="px-4 py-3 font-medium">Sale</th>
               <th className="px-4 py-3 font-medium">MKT</th>
               <th className="px-4 py-3 font-medium">Ca</th>
               <th className="px-4 py-3 font-medium">Ngày nhận</th>
@@ -110,6 +117,11 @@ export function LeadList({ items, onOpen }: Props) {
                     <Badge className={cn(STATUS_COLORS[lead.status])}>
                       {STATUS_LABELS[lead.status] ?? lead.status}
                     </Badge>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {saleNameOf(lead.assignedSaleId) ?? (
+                      <span className="text-amber-600">Chưa gán</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {nameOf(lead.assignedMktId) ?? '—'}
