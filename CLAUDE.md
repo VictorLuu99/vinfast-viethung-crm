@@ -74,6 +74,8 @@ API uses `AppError` class caught by `errorHandler` middleware. Web uses `ApiErro
 
 ## Branching & Deploy
 
+- **Always commit and deploy when a task is complete.** After typecheck/lint pass, commit on `main` and run `pnpm run deploy:api` (API changes), `pnpm run deploy:web` (web changes), or `deploy:all` (both) without asking. What matters is production working correctly, not commit hygiene.
+- If parallel sessions have overlapping uncommitted changes in the same files, either stop or commit the other session's changes together — clean commit separation is not important.
 - **Always work on `main`.** Do feature work directly on `main` and merge any branch back into `main` before deploying — never leave work stranded on a side branch.
 - Cloudflare Pages publishes the **production** site only from `main`; running `deploy:web` while on another branch publishes to a **preview** URL (e.g. `feat-xyz.crm-vfvh.pages.dev`), not the live site. Deploy must run from `main`.
 - After a schema change, apply the new migration to **remote** D1 (`wrangler d1 migrations apply crm_vfvh --remote`) before/with the deploy, or the deployed worker breaks on the missing column.
