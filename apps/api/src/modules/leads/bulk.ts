@@ -286,6 +286,11 @@ export async function bulkImportLeads(
 
   let pending: RowGroup[] = [];
   let pendingStmts = 0;
+  // Row-by-row retries after a failed chunk cost one D1 subrequest each. Budget them so a
+  // bad batch degrades gracefully instead of tripping the Worker's ~50-subrequest cap —
+  // which would also kill every later chunk in this invocation. Rows refused here get a
+  // retryable error; the web client re-sends them in a fresh invocation automatically.
+  let rowRetryBudget = 25;
   const flush = async () => {
     if (pending.length === 0) return;
     const toRun = pending;
@@ -296,6 +301,11 @@ export async function bulkImportLeads(
       result.created += toRun.length;
     } catch {
       for (const g of toRun) {
+        if (rowRetryBudget <= 0) {
+          fail(g.index, g.phone, 'Đợt import quá tải — dòng này sẽ được tự thử lại');
+          continue;
+        }
+        rowRetryBudget--;
         try {
           await runBatch(g.stmts);
           result.created++;

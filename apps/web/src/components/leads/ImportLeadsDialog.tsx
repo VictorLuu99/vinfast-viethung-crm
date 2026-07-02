@@ -168,7 +168,9 @@ export function ImportLeadsDialog() {
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [importing, setImporting] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; of: number; label: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
@@ -296,44 +298,79 @@ export function ImportLeadsDialog() {
         return;
       }
 
-      // Split into batches so each Worker invocation stays small and fast. A batch that
-      // still fails after one retry only marks ITS rows as errors — the import continues
-      // and partial progress is never thrown away. Re-importing the same file afterwards
-      // is safe: the server skips duplicate phones and reports them.
-      const BATCH_SIZE = 40;
-      const agg: ImportResult = { total: 0, created: 0, skipped: 0, errors: [] };
-      const batchCount = Math.ceil(payload.length / BATCH_SIZE);
-      let failedBatches = 0;
-      for (let start = 0; start < payload.length; start += BATCH_SIZE) {
-        setProgress({ done: Math.floor(start / BATCH_SIZE) + 1, of: batchCount });
-        const batch = payload.slice(start, start + BATCH_SIZE);
-        let res: ImportResult;
-        try {
-          res = await postImportBatch(batch);
-        } catch (err) {
-          failedBatches++;
-          agg.total += batch.length;
-          agg.skipped += batch.length;
-          const reason = err instanceof ApiError ? err.message : 'lỗi kết nối';
-          for (let j = 0; j < batch.length; j++) {
-            agg.errors.push({
-              row: start + j + 1,
-              phone: batch[j]!.phone,
-              error: `Chưa import được (${reason}) — import lại file để bổ sung`,
-            });
-          }
-          continue;
-        }
-        agg.total += res.total;
-        agg.created += res.created;
-        agg.skipped += res.skipped;
-        for (const e of res.errors) agg.errors.push({ ...e, row: e.row + start });
+      // Split into small batches so each Worker invocation stays well under Cloudflare's
+      // ~50-subrequest cap even when the server falls back to row-by-row writes. Rows that
+      // hit the cap (or a network error) are retried automatically in FRESH invocations —
+      // each new HTTP request resets the subrequest budget — so staff never has to re-import
+      // by hand unless the retry round also fails.
+      const BATCH_SIZE = 20;
+      const RETRYABLE = /Too many API requests|quá tải|subrequest|Network|fetch/i;
+
+      interface SendItem {
+        row: number;
+        body: (typeof payload)[number];
+        lastError?: string;
       }
-      agg.errors.sort((a, b) => a.row - b.row);
-      setResult(agg);
-      if (failedBatches > 0) {
+
+      const sendAll = async (items: SendItem[], label: string) => {
+        const out = { created: 0, errors: [] as ImportResult['errors'], retryable: [] as SendItem[] };
+        const batchCount = Math.ceil(items.length / BATCH_SIZE);
+        for (let b = 0; b < batchCount; b++) {
+          setProgress({ done: b + 1, of: batchCount, label });
+          const slice = items.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
+          let res: ImportResult;
+          try {
+            res = await postImportBatch(slice.map((s) => s.body));
+          } catch (err) {
+            // Whole-request failure (network / worker error) — queue the batch for retry.
+            const reason = err instanceof ApiError ? err.message : 'lỗi kết nối';
+            for (const s of slice) {
+              s.lastError = `Chưa import được (${reason})`;
+              out.retryable.push(s);
+            }
+            continue;
+          }
+          out.created += res.created;
+          for (const e of res.errors) {
+            const item = slice[e.row - 1];
+            if (item && RETRYABLE.test(e.error)) {
+              item.lastError = e.error;
+              out.retryable.push(item);
+            } else {
+              out.errors.push({ ...e, row: item?.row ?? e.row });
+            }
+          }
+        }
+        return out;
+      };
+
+      const items: SendItem[] = payload.map((body, i) => ({ row: i + 1, body }));
+      const first = await sendAll(items, 'Đang import');
+      let created = first.created;
+      const errors = [...first.errors];
+      let stuck = 0;
+
+      if (first.retryable.length > 0) {
+        // Give the platform a beat, then re-send in fresh invocations (fresh subrequest budget).
+        await new Promise((r) => setTimeout(r, 2000));
+        const second = await sendAll(first.retryable, 'Đang tự thử lại dòng lỗi');
+        created += second.created;
+        errors.push(...second.errors);
+        stuck = second.retryable.length;
+        for (const s of second.retryable) {
+          errors.push({
+            row: s.row,
+            phone: s.body.phone,
+            error: `${s.lastError ?? 'Chưa import được'} — bấm Import lại cùng file để bổ sung`,
+          });
+        }
+      }
+
+      errors.sort((a, b) => a.row - b.row);
+      setResult({ total: payload.length, created, skipped: payload.length - created, errors });
+      if (stuck > 0) {
         setError(
-          `${failedBatches} đợt import bị lỗi. Hãy import lại cùng file để bổ sung các dòng còn thiếu — lead đã tạo sẽ tự động được bỏ qua (SĐT trùng).`,
+          `${stuck} dòng vẫn chưa vào được sau khi tự thử lại. Bấm Import lại cùng file để bổ sung — lead đã tạo sẽ tự bỏ qua (SĐT trùng).`,
         );
       }
       qc.invalidateQueries({ queryKey: ['leads'] });
@@ -559,7 +596,7 @@ export function ImportLeadsDialog() {
                 >
                   {importing
                     ? progress
-                      ? `Đang import… (đợt ${progress.done}/${progress.of})`
+                      ? `${progress.label}… (đợt ${progress.done}/${progress.of})`
                       : 'Đang import…'
                     : `Import ${validCount} lead`}
                 </Button>
