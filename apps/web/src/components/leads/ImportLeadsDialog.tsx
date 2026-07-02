@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useSalesWithLoad } from '@/hooks/useSales';
@@ -52,6 +52,18 @@ interface ImportResult {
   created: number;
   skipped: number;
   errors: Array<{ row: number; phone: string; error: string }>;
+}
+
+/** POST one import batch; retry once on network-level failures or 5xx (transient). */
+async function postImportBatch(rows: unknown[]): Promise<ImportResult> {
+  try {
+    return await api.post<ImportResult>('/leads/bulk-import', { rows });
+  } catch (err) {
+    // A 4xx ApiError means the server answered and rejected — retrying won't change it.
+    if (err instanceof ApiError && err.status < 500) throw err;
+    await new Promise((r) => setTimeout(r, 1500));
+    return api.post<ImportResult>('/leads/bulk-import', { rows });
+  }
 }
 
 // Map common Vietnamese column names to our raw fields.
@@ -278,22 +290,46 @@ export function ImportLeadsDialog() {
         return;
       }
 
-      // Each row triggers several D1 queries; a single Worker invocation caps at ~1000
-      // subrequests, so a large file (100+ rows) overflows. Split into small batches and
-      // call the endpoint sequentially, aggregating the results (offsetting error rows).
+      // Split into batches so each Worker invocation stays small and fast. A batch that
+      // still fails after one retry only marks ITS rows as errors — the import continues
+      // and partial progress is never thrown away. Re-importing the same file afterwards
+      // is safe: the server skips duplicate phones and reports them.
       const BATCH_SIZE = 40;
       const agg: ImportResult = { total: 0, created: 0, skipped: 0, errors: [] };
       const batchCount = Math.ceil(payload.length / BATCH_SIZE);
+      let failedBatches = 0;
       for (let start = 0; start < payload.length; start += BATCH_SIZE) {
         setProgress({ done: Math.floor(start / BATCH_SIZE) + 1, of: batchCount });
         const batch = payload.slice(start, start + BATCH_SIZE);
-        const res = await api.post<ImportResult>('/leads/bulk-import', { rows: batch });
+        let res: ImportResult;
+        try {
+          res = await postImportBatch(batch);
+        } catch (err) {
+          failedBatches++;
+          agg.total += batch.length;
+          agg.skipped += batch.length;
+          const reason = err instanceof ApiError ? err.message : 'lỗi kết nối';
+          for (let j = 0; j < batch.length; j++) {
+            agg.errors.push({
+              row: start + j + 1,
+              phone: batch[j]!.phone,
+              error: `Chưa import được (${reason}) — import lại file để bổ sung`,
+            });
+          }
+          continue;
+        }
         agg.total += res.total;
         agg.created += res.created;
         agg.skipped += res.skipped;
         for (const e of res.errors) agg.errors.push({ ...e, row: e.row + start });
       }
+      agg.errors.sort((a, b) => a.row - b.row);
       setResult(agg);
+      if (failedBatches > 0) {
+        setError(
+          `${failedBatches} đợt import bị lỗi. Hãy import lại cùng file để bổ sung các dòng còn thiếu — lead đã tạo sẽ tự động được bỏ qua (SĐT trùng).`,
+        );
+      }
       qc.invalidateQueries({ queryKey: ['leads'] });
     } catch (err) {
       setError('Import failed: ' + (err as Error).message);
@@ -530,11 +566,17 @@ export function ImportLeadsDialog() {
             <div className="rounded-md border border-green-300 bg-green-50 p-4 text-sm">
               <p className="font-semibold text-green-800">Import hoàn tất!</p>
               <ul className="mt-2 space-y-1">
-                <li>Đã tạo: <strong>{result.created}</strong> lead</li>
-                <li>Bỏ qua: <strong>{result.skipped}</strong></li>
+                <li>Thành công: <strong>{result.created}</strong> lead</li>
+                <li>Lỗi / bỏ qua: <strong>{result.skipped}</strong></li>
                 <li>Tổng: {result.total}</li>
               </ul>
             </div>
+
+            {error && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                {error}
+              </div>
+            )}
 
             {result.errors.length > 0 && (
               <div className="rounded-md border border-red-200 bg-red-50 p-3">

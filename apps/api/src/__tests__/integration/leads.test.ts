@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { setupTestApp, authedFetch } from '../helpers/testApp.js';
 import { createDb } from '../../lib/db.js';
 import { newId } from '@crm/shared/utils/ulid';
-import { leads } from '@crm/db';
+import { customers, leads } from '@crm/db';
 
 describe('POST /api/v1/leads', () => {
   it('marketing creates a new lead with a brand-new phone', async () => {
@@ -540,7 +540,108 @@ describe('POST /api/v1/leads/bulk-import', () => {
     expect(body.created).toBe(2);
     expect(body.skipped).toBe(1);
     expect(body.errors).toHaveLength(1);
-    expect(body.errors[0].error).toContain('SDT');
+    expect(body.errors[0].error).toContain('SĐT');
+  });
+
+  it('skips duplicate phones within the same file with a row-level error', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          { phone: '0805555555', fullName: 'First', assignToSaleId: seeds.saleCs1A.id },
+          // Same number in a different format — must normalize to the same phone.
+          { phone: '+84805555555', fullName: 'Dup', assignToSaleId: seeds.saleCs1A.id },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.created).toBe(1);
+    expect(body.skipped).toBe(1);
+    expect(body.errors).toHaveLength(1);
+    expect(body.errors[0].row).toBe(2);
+    expect(body.errors[0].error).toContain('trùng');
+  });
+
+  it('skips phones that already have a lead — re-importing the same file is safe', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const rows = [
+      { phone: '0806666666', fullName: 'Re-import', assignToSaleId: seeds.saleCs1A.id },
+    ];
+    const first = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rows }),
+    });
+    expect(((await first.json()) as any).created).toBe(1);
+
+    const second = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rows }),
+    });
+    expect(second.status).toBe(200);
+    const body = (await second.json()) as any;
+    expect(body.created).toBe(0);
+    expect(body.skipped).toBe(1);
+    expect(body.errors).toHaveLength(1);
+    expect(body.errors[0].error).toContain('trùng');
+  });
+
+  it('attaches a lead to an existing customer that has no leads yet', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const db = createDb(env.DB);
+    const now = Date.now();
+    await db.insert(customers).values({
+      id: newId(),
+      phone: '+84809999999',
+      fullName: 'No-lead Customer',
+      firstSeenAt: now,
+      lastSeenAt: now,
+      totalLeads: 0,
+      hasPurchased: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [{ phone: '0809999999', fullName: 'Ignored', assignToSaleId: seeds.saleCs1A.id }],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.created).toBe(1);
+    expect(body.skipped).toBe(0);
+
+    const cust = await db.query.customers.findFirst({
+      where: (c, { eq }) => eq(c.phone, '+84809999999'),
+    });
+    expect(cust!.totalLeads).toBe(1);
+  });
+
+  it('reports a nonexistent assignToSaleId as a row error instead of failing the request', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          { phone: '0807777777', fullName: 'Bad sale', assignToSaleId: 'nonexistent-user-id' },
+          { phone: '0808888888', fullName: 'Good', assignToSaleId: seeds.saleCs1A.id },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.created).toBe(1);
+    expect(body.skipped).toBe(1);
+    expect(body.errors[0].row).toBe(1);
+    expect(body.errors[0].error).toContain('Sale');
   });
 
   it('sale imports leads auto-assigned to self', async () => {
