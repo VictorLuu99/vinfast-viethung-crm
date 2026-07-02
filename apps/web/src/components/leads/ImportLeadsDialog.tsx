@@ -10,6 +10,7 @@ import { useSalesWithLoad } from '@/hooks/useSales';
 import { useLeadSources } from '@/hooks/useLeadSources';
 import { useVehicleModels } from '@/hooks/useVehicleModels';
 import { STATUS_LABELS } from './status';
+import { cleanPhoneInput, phoneError } from '@crm/shared/utils/phone';
 import {
   parseStatus,
   parseReceivedAt,
@@ -144,15 +145,18 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
       if (field === 'rawReceivedAt') {
         // Keep the original cell value (Excel serial number or string) for date parsing.
         mapped.rawReceivedAt = val;
+      } else if (field === 'phone') {
+        // Auto-fix common sheet issues: +84/84 → 0, bare 9-digit → prepend the lost 0.
+        mapped.phone = cleanPhoneInput(String(val).trim());
       } else {
         (mapped as unknown as Record<string, unknown>)[field] = String(val).trim();
       }
     }
-    // Ignore fully-blank padding rows; flag rows that have data but no phone.
+    // Ignore fully-blank padding rows; flag rows whose phone is missing/invalid.
     const hasAnyData =
       mapped.phone || mapped.fullName || mapped.rawSource || mapped.rawVehicle || mapped.rawStatus;
     if (!hasAnyData) continue;
-    if (!mapped.phone) mapped._error = 'Thiếu SĐT';
+    mapped._error = phoneError(mapped.phone) ?? undefined;
     out.push(mapped);
   }
   return out;
@@ -351,14 +355,14 @@ export function ImportLeadsDialog() {
   }
 
   // Inline edit of a preview row — lets the user fill missing/incorrect values (esp. phone)
-  // before importing. Re-derives the client-side "missing phone" error after each change.
+  // before importing. Re-validates the phone after each change.
   function updateRow(i: number, field: 'phone' | 'fullName' | 'area', value: string) {
     setRows((prev) => {
       const next = [...prev];
       const row = { ...next[i]! };
       if (field === 'phone') row.phone = value;
       else row[field] = value || null;
-      row._error = row.phone.trim() ? undefined : 'Thiếu SĐT';
+      row._error = phoneError(row.phone) ?? undefined;
       next[i] = row;
       return next;
     });
@@ -466,7 +470,8 @@ export function ImportLeadsDialog() {
                               <input
                                 value={r.phone}
                                 onChange={(e) => updateRow(i, 'phone', e.target.value)}
-                                className={`w-28 rounded border px-1 py-0.5 font-mono text-xs ${r._error ? 'border-red-400' : ''}`}
+                                onBlur={(e) => updateRow(i, 'phone', cleanPhoneInput(e.target.value))}
+                                className={`w-28 rounded border px-1 py-0.5 font-mono text-xs ${r._error ? 'border-red-400 bg-red-50 text-red-700' : ''}`}
                                 placeholder="SĐT"
                               />
                             </td>
