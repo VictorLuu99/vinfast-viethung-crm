@@ -21,3 +21,6 @@ test-results/
 # Playwright MCP screenshots/snapshots (local debug artifacts)
 .playwright-mcp/
 /*.png
+
+# Internal requirement docs & customer data — never push to the public repo
+requirement/
