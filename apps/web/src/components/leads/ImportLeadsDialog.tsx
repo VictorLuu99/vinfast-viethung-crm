@@ -23,6 +23,8 @@ import {
 
 /** Raw cell values read from the sheet (mostly untouched strings; receivedAt kept as-is). */
 interface ParsedRow {
+  /** Sheet the row came from — multi-sheet files (one sheet per month) import in one pass. */
+  sheet: string;
   phone: string;
   fullName: string | null;
   area: string | null;
@@ -89,8 +91,9 @@ function mapColumnName(col: string): keyof ParsedRow | null {
   return mapping[normalized] ?? null;
 }
 
-function emptyRow(): ParsedRow {
+function emptyRow(sheet: string): ParsedRow {
   return {
+    sheet,
     phone: '',
     fullName: null,
     area: null,
@@ -106,14 +109,19 @@ function emptyRow(): ParsedRow {
   };
 }
 
-function parseFile(data: ArrayBuffer): ParsedRow[] {
-  const wb = XLSX.read(data, { type: 'array' });
-  const ws = wb.Sheets[wb.SheetNames[0]!];
-  if (!ws) return [];
+interface ParsedFile {
+  rows: ParsedRow[];
+  /** Sheets that produced rows, in workbook order. */
+  sheetCounts: Array<{ name: string; count: number }>;
+  /** Sheets with no recognizable header (title/summary sheets) — surfaced so nothing is silently lost. */
+  skippedSheets: string[];
+}
 
+/** Parse one worksheet; returns null when no header row is found (banner/summary sheet). */
+function parseSheet(ws: XLSX.WorkSheet, sheetName: string): ParsedRow[] | null {
   // Read as array-of-arrays (raw) so we can skip banner/title rows and keep Excel date serials.
   const aoa = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '', raw: true });
-  if (aoa.length === 0) return [];
+  if (aoa.length === 0) return null;
 
   // Detect the header row: the first row (within the first few) that maps ≥2 known columns.
   // This skips the spreadsheet's merged title banner ("DỮ LIỆU KHÁCH HÀNG THÁNG …").
@@ -133,12 +141,12 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
       break;
     }
   }
-  if (headerIdx === -1) return [];
+  if (headerIdx === -1) return null;
 
   const out: ParsedRow[] = [];
   for (let i = headerIdx + 1; i < aoa.length; i++) {
     const row = Array.isArray(aoa[i]) ? (aoa[i] as unknown[]) : [];
-    const mapped = emptyRow();
+    const mapped = emptyRow(sheetName);
     for (const [idxStr, field] of Object.entries(colMap)) {
       const val = row[Number(idxStr)];
       if (val === undefined || val === null || val === '') continue;
@@ -162,10 +170,33 @@ function parseFile(data: ArrayBuffer): ParsedRow[] {
   return out;
 }
 
+/** Parse every sheet in the workbook — monthly files keep one sheet per month. */
+function parseFile(data: ArrayBuffer): ParsedFile {
+  const wb = XLSX.read(data, { type: 'array' });
+  const rows: ParsedRow[] = [];
+  const sheetCounts: Array<{ name: string; count: number }> = [];
+  const skippedSheets: string[] = [];
+  for (const name of wb.SheetNames) {
+    const ws = wb.Sheets[name];
+    const parsed = ws ? parseSheet(ws, name) : null;
+    if (parsed === null) {
+      skippedSheets.push(name);
+      continue;
+    }
+    sheetCounts.push({ name, count: parsed.length });
+    rows.push(...parsed);
+  }
+  return { rows, sheetCounts, skippedSheets };
+}
+
 export function ImportLeadsDialog() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<ParsedRow[]>([]);
+  const [sheetInfo, setSheetInfo] = useState<Pick<
+    ParsedFile,
+    'sheetCounts' | 'skippedSheets'
+  > | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; of: number; label: string } | null>(
@@ -208,15 +239,24 @@ export function ImportLeadsDialog() {
   // Derive structured values per row whenever rows or reference data change.
   const derived = useMemo<DerivedRow[]>(() => {
     // Column-level signature: serial date cells mixed with d/m text (day > 12) means
-    // Excel mis-parsed the d ≤ 12 dates in US m/d order — swap them back.
-    const swapSerialDates = detectSwappedSerialDates(rows.map((r) => r.rawReceivedAt));
+    // Excel mis-parsed the d ≤ 12 dates in US m/d order — swap them back. Detected per
+    // sheet: monthly sheets in one workbook can each have different date formatting.
+    const rawsBySheet = new Map<string, unknown[]>();
+    for (const r of rows) {
+      const list = rawsBySheet.get(r.sheet);
+      if (list) list.push(r.rawReceivedAt);
+      else rawsBySheet.set(r.sheet, [r.rawReceivedAt]);
+    }
+    const swapBySheet = new Map(
+      [...rawsBySheet].map(([sheet, raws]) => [sheet, detectSwappedSerialDates(raws)]),
+    );
     return rows.map((r) => {
       const vehicle = matchVehicles(r.rawVehicle, activeModels);
       return {
         sourceId: parseSource(r.rawSource, sourceList),
         priority: parsePriority(r.rawPriority),
         status: parseStatus(r.rawStatus),
-        receivedAt: parseReceivedAt(r.rawReceivedAt, swapSerialDates),
+        receivedAt: parseReceivedAt(r.rawReceivedAt, swapBySheet.get(r.sheet) ?? false),
         vehicleModelIds: vehicle.vehicleModelIds,
         vehicleNote: vehicle.vehicleNote,
         matchedSaleId: matchSale(r.saleNameHint, matchSalePool),
@@ -255,6 +295,7 @@ export function ImportLeadsDialog() {
     setError(null);
     setRowSaleIds({});
     setBulkSaleId('');
+    setSheetInfo(null);
 
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -262,11 +303,12 @@ export function ImportLeadsDialog() {
         const data = ev.target?.result;
         if (data instanceof ArrayBuffer) {
           const parsed = parseFile(data);
-          if (parsed.length === 0) {
-            setError('File trống hoặc không đọc được.');
+          if (parsed.rows.length === 0) {
+            setError('File trống hoặc không đọc được (không tìm thấy cột SĐT/Họ tên ở sheet nào).');
             return;
           }
-          setRows(parsed);
+          setRows(parsed.rows);
+          setSheetInfo({ sheetCounts: parsed.sheetCounts, skippedSheets: parsed.skippedSheets });
         }
       } catch (err) {
         setError('Lỗi đọc file: ' + (err as Error).message);
@@ -396,6 +438,7 @@ export function ImportLeadsDialog() {
 
   function reset() {
     setRows([]);
+    setSheetInfo(null);
     setResult(null);
     setError(null);
     setRowSaleIds({});
@@ -444,9 +487,10 @@ export function ImportLeadsDialog() {
           <div className="space-y-4">
             <div>
               <p className="text-sm text-muted-foreground mb-2">
-                Upload file Excel (.xlsx) hoặc CSV. Cột nhận diện: <strong>SĐT</strong> (bắt buộc),
-                Họ tên, Khu vực, Nguồn, Xe quan tâm, Trạng thái, Ngày nhận, Phân công, Ưu tiên,
-                Ghi chú sale, Ghi chú admin. Các cột thiếu sẽ để trống cho nhập sau.
+                Upload file Excel (.xlsx) hoặc CSV. File nhiều sheet (mỗi sheet 1 tháng) sẽ được
+                đọc <strong>tất cả các sheet</strong>. Cột nhận diện: <strong>SĐT</strong> (bắt
+                buộc), Họ tên, Khu vực, Nguồn, Xe quan tâm, Trạng thái, Ngày nhận, Phân công, Ưu
+                tiên, Ghi chú sale, Ghi chú admin. Các cột thiếu sẽ để trống cho nhập sau.
               </p>
               <input
                 ref={fileRef}
@@ -493,11 +537,27 @@ export function ImportLeadsDialog() {
                   <span className="text-muted-foreground">Tổng: {rows.length} dòng</span>
                 </div>
 
+                {sheetInfo && sheetInfo.sheetCounts.length > 1 && (
+                  <p className="text-xs text-muted-foreground">
+                    Đã đọc {sheetInfo.sheetCounts.length} sheet:{' '}
+                    {sheetInfo.sheetCounts.map((s) => `${s.name} (${s.count})`).join(', ')}
+                  </p>
+                )}
+                {sheetInfo && sheetInfo.skippedSheets.length > 0 && (
+                  <p className="text-xs text-amber-600">
+                    ⚠️ Bỏ qua sheet không nhận diện được cột:{' '}
+                    {sheetInfo.skippedSheets.join(', ')}
+                  </p>
+                )}
+
                 <div className="overflow-auto rounded-md border max-h-[60vh]">
                   <table className="w-full text-xs">
                     <thead className="bg-muted/50 text-left sticky top-0 z-10">
                       <tr>
                         <th className="px-2 py-1">#</th>
+                        {sheetInfo && sheetInfo.sheetCounts.length > 1 && (
+                          <th className="px-2 py-1">Sheet</th>
+                        )}
                         <th className="px-2 py-1">SĐT</th>
                         <th className="px-2 py-1">Họ tên</th>
                         <th className="px-2 py-1">Khu vực</th>
@@ -515,6 +575,11 @@ export function ImportLeadsDialog() {
                         return (
                           <tr key={i} className={rowErrors[i] ? 'bg-red-50' : 'border-t'}>
                             <td className="px-2 py-1">{i + 1}</td>
+                            {sheetInfo && sheetInfo.sheetCounts.length > 1 && (
+                              <td className="px-2 py-1 text-muted-foreground whitespace-nowrap">
+                                {r.sheet}
+                              </td>
+                            )}
                             <td className="px-1 py-0.5">
                               <input
                                 value={r.phone}

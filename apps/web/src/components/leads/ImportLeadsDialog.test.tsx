@@ -21,14 +21,21 @@ let mockSales: Array<{
 // parseFile reads with { header: 1 } and auto-detects the header row, so the first
 // inner array is the header and the rest are data rows.
 let mockSheetRows: unknown[][] = [];
+// Extra sheets beyond Sheet1 (name → array-of-arrays) for multi-sheet workbook tests.
+let mockExtraSheets: Record<string, unknown[][]> = {};
 
 vi.mock('xlsx', () => ({
-  read: vi.fn(() => ({
-    SheetNames: ['Sheet1'],
-    Sheets: { Sheet1: {} },
-  })),
+  read: vi.fn(() => {
+    const names = ['Sheet1', ...Object.keys(mockExtraSheets)];
+    return {
+      SheetNames: names,
+      Sheets: Object.fromEntries(names.map((n) => [n, { __name: n }])),
+    };
+  }),
   utils: {
-    sheet_to_json: vi.fn(() => mockSheetRows),
+    sheet_to_json: vi.fn((ws: { __name?: string }) =>
+      !ws.__name || ws.__name === 'Sheet1' ? mockSheetRows : (mockExtraSheets[ws.__name] ?? []),
+    ),
   },
 }));
 
@@ -89,6 +96,7 @@ describe('ImportLeadsDialog', () => {
     mockUser = null;
     mockSales = [];
     mockSheetRows = [];
+    mockExtraSheets = {};
   });
 
   it('marketing user: renders per-row Sale select; clearing one row disables Import', async () => {
@@ -160,6 +168,36 @@ describe('ImportLeadsDialog', () => {
       expect((rowSelects[0] as HTMLSelectElement).value).toBe('s-busy');
       expect((rowSelects[1] as HTMLSelectElement).value).toBe('s-busy');
     });
+  });
+
+  it('reads every sheet of a multi-sheet workbook and reports per-sheet counts', async () => {
+    mockUser = { id: 'u-mkt', role: 'marketing', branchId: null };
+    mockSales = [{ id: 's-free', displayName: 'Sale Free', branchId: 'cs2', activeLeadCount: 1 }];
+    mockSheetRows = [
+      ['SĐT', 'Họ tên'],
+      ['0901111111', 'Tháng 3 A'],
+    ];
+    mockExtraSheets = {
+      'Tháng 4': [
+        ['SĐT', 'Họ tên'],
+        ['0902222222', 'Tháng 4 A'],
+        ['0903333333', 'Tháng 4 B'],
+      ],
+      // Summary sheet with no recognizable header — skipped with a warning, not silently.
+      'Tổng hợp': [['BÁO CÁO THÁNG']],
+    };
+
+    renderWithClient(<ImportLeadsDialog />);
+    await userEvent.click(screen.getByRole('button', { name: /import excel/i }));
+    await uploadFakeFile();
+
+    await waitFor(() => {
+      expect(screen.getByText(/3 hợp lệ/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Đã đọc 2 sheet: Sheet1 \(1\), Tháng 4 \(2\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Bỏ qua sheet không nhận diện được cột: Tổng hợp/)).toBeInTheDocument();
+    // Rows from the extra sheet made it into the preview (names render as input values).
+    expect(screen.getByDisplayValue('Tháng 4 B')).toBeInTheDocument();
   });
 
   it('marketing user: re-uploading a file clears stale row sale picks', async () => {
