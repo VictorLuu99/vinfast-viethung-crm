@@ -115,6 +115,13 @@ export async function bulkImportLeads(
     }
     firstRowByPhone.set(phone, i);
 
+    // Historical sheets sometimes carry flipped day/month (e.g. 12/07 read as 07/12) —
+    // a received date in the future is always wrong, so skip the row instead of storing it.
+    if (row.receivedAt != null && row.receivedAt > now) {
+      fail(i, phone, 'Ngày nhận ở tương lai (> hôm nay) — kiểm tra lại định dạng ngày');
+      continue;
+    }
+
     const saleId = actor.role === 'sale' ? actor.id : (row.assignToSaleId ?? null);
     if (!saleId) {
       fail(i, phone, 'Thiếu Sale phụ trách');

@@ -224,6 +224,18 @@ export function ImportLeadsDialog() {
     });
   }, [rows, activeModels, sourceList, matchSalePool]);
 
+  // Per-row blocking error: invalid phone, or a received date in the future (flipped
+  // day/month in the sheet). Backend skips future dates too — flag them before import.
+  const rowErrors = useMemo<(string | undefined)[]>(() => {
+    const now = Date.now();
+    return rows.map((r, i) => {
+      if (r._error) return r._error;
+      const ra = derived[i]?.receivedAt;
+      if (ra && ra > now) return 'Ngày nhận ở tương lai — kiểm tra lại định dạng ngày';
+      return undefined;
+    });
+  }, [rows, derived]);
+
   // Auto-fill rowSaleIds: prefer the sale matched from the sheet, else the least-loaded default.
   useEffect(() => {
     if (isSale || rows.length === 0 || !defaultSaleId) return;
@@ -266,7 +278,7 @@ export function ImportLeadsDialog() {
   async function doImport() {
     setError(null);
 
-    const missingSale = !isSale && rows.some((r, i) => !r._error && !rowSaleIds[i]);
+    const missingSale = !isSale && rows.some((_, i) => !rowErrors[i] && !rowSaleIds[i]);
     if (missingSale) {
       setError('Có dòng chưa chọn Sale phụ trách. Vui lòng chọn cho từng dòng.');
       return;
@@ -276,7 +288,7 @@ export function ImportLeadsDialog() {
     try {
       const payload = rows
         .map((r, i) => ({ r, d: derived[i]!, i }))
-        .filter(({ r, i }) => !r._error && (isSale || !!rowSaleIds[i]))
+        .filter(({ i }) => !rowErrors[i] && (isSale || !!rowSaleIds[i]))
         .map(({ r, d, i }) => ({
           phone: r.phone,
           fullName: r.fullName,
@@ -405,9 +417,9 @@ export function ImportLeadsDialog() {
     });
   }
 
-  const validCount = rows.filter((r) => !r._error).length;
-  const errorCount = rows.filter((r) => r._error).length;
-  const missingSale = !isSale && rows.some((r, i) => !r._error && !rowSaleIds[i]);
+  const validCount = rows.filter((_, i) => !rowErrors[i]).length;
+  const errorCount = rows.filter((_, i) => rowErrors[i]).length;
+  const missingSale = !isSale && rows.some((_, i) => !rowErrors[i] && !rowSaleIds[i]);
 
   function vehicleLabel(d: DerivedRow): string {
     const names = d.vehicleModelIds
@@ -501,7 +513,7 @@ export function ImportLeadsDialog() {
                       {rows.map((r, i) => {
                         const d = derived[i]!;
                         return (
-                          <tr key={i} className={r._error ? 'bg-red-50' : 'border-t'}>
+                          <tr key={i} className={rowErrors[i] ? 'bg-red-50' : 'border-t'}>
                             <td className="px-2 py-1">{i + 1}</td>
                             <td className="px-1 py-0.5">
                               <input
@@ -543,7 +555,9 @@ export function ImportLeadsDialog() {
                                 'Chưa tiếp nhận'
                               )}
                             </td>
-                            <td className="px-2 py-1">
+                            <td
+                              className={`px-2 py-1 ${d.receivedAt && d.receivedAt > Date.now() ? 'font-medium text-red-600' : ''}`}
+                            >
                               {d.receivedAt ? new Date(d.receivedAt).toLocaleDateString('vi-VN') : '—'}
                             </td>
                             <td className="px-2 py-1 text-muted-foreground">
@@ -575,7 +589,7 @@ export function ImportLeadsDialog() {
                               )}
                             </td>
                             <td className="px-2 py-1 text-red-600">
-                              {r._error ?? (!isSale && !rowSaleIds[i] ? 'Thiếu Sale' : '')}
+                              {rowErrors[i] ?? (!isSale && !rowSaleIds[i] ? 'Thiếu Sale' : '')}
                             </td>
                           </tr>
                         );

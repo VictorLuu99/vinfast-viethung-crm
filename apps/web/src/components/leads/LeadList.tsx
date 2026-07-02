@@ -17,6 +17,14 @@ function shiftBadge(shift: 'day' | 'night') {
   return shift === 'night' ? '🌙' : '☀️';
 }
 
+function fmtDate(ts: number) {
+  return new Date(ts).toLocaleDateString('vi-VN');
+}
+
+function fmtDateTime(ts: number) {
+  return new Date(ts).toLocaleString('vi-VN');
+}
+
 function MobileCard({
   lead,
   customer,
@@ -43,11 +51,15 @@ function MobileCard({
         </Badge>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span>{new Date(lead.receivedAt).toLocaleDateString('vi-VN')}</span>
+        <span>{fmtDate(lead.receivedAt)}</span>
         <span className={cn(d > 1 ? 'font-semibold text-red-600' : '')}>Tồn {d}d</span>
         <span>{shiftBadge(lead.shift)}</span>
         <span>Sale: {saleName ?? 'Chưa gán'}</span>
         {mktName && <span>MKT: {mktName}</span>}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <span>Nhập: {fmtDate(lead.createdAt)}</span>
+        <span>Cập nhật: {fmtDate(lead.updatedAt)}</span>
       </div>
     </div>
   );
@@ -98,6 +110,8 @@ export function LeadList({ items, onOpen }: Props) {
               <th className="px-4 py-3 font-medium">MKT</th>
               <th className="px-4 py-3 font-medium">Ca</th>
               <th className="px-4 py-3 font-medium">Ngày nhận</th>
+              <th className="px-4 py-3 font-medium">Ngày nhập</th>
+              <th className="px-4 py-3 font-medium">Cập nhật</th>
               <th className="px-4 py-3 font-medium">Tồn</th>
             </tr>
           </thead>
@@ -127,8 +141,12 @@ export function LeadList({ items, onOpen }: Props) {
                     {nameOf(lead.assignedMktId) ?? '—'}
                   </td>
                   <td className="px-4 py-3">{shiftBadge(lead.shift)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {new Date(lead.receivedAt).toLocaleDateString('vi-VN')}
+                  <td className="px-4 py-3 text-muted-foreground">{fmtDate(lead.receivedAt)}</td>
+                  <td className="px-4 py-3 text-muted-foreground" title={fmtDateTime(lead.createdAt)}>
+                    {fmtDate(lead.createdAt)}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground" title={fmtDateTime(lead.updatedAt)}>
+                    {fmtDate(lead.updatedAt)}
                   </td>
                   <td
                     className={cn(

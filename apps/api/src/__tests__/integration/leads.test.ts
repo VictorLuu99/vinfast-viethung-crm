@@ -821,6 +821,39 @@ describe('POST /api/v1/leads/bulk-import', () => {
     const phoneBody = (await phoneRes.json()) as { customer: { hasPurchased: boolean } };
     expect(phoneBody.customer.hasPurchased).toBe(true);
   });
+
+  it('skips rows whose receivedAt is in the future', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const res = await authedFetch(app, env, seeds.marketing.id, '/api/v1/leads/bulk-import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rows: [
+          {
+            phone: '0812345671',
+            fullName: 'Future Date',
+            receivedAt: Date.now() + 86400000, // tomorrow — flipped day/month in the sheet
+            assignToSaleId: seeds.saleCs1A.id,
+          },
+          {
+            phone: '0812345672',
+            fullName: 'Valid Date',
+            receivedAt: Date.now() - 86400000,
+            assignToSaleId: seeds.saleCs1A.id,
+          },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      created: number;
+      skipped: number;
+      errors: Array<{ phone: string; error: string }>;
+    };
+    expect(body.created).toBe(1);
+    expect(body.skipped).toBe(1);
+    expect(body.errors[0]!.error).toContain('tương lai');
+  });
 });
 
 describe('POST /api/v1/leads — extended fields', () => {

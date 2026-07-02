@@ -12,6 +12,8 @@ export interface LeadListItem {
     branchId: string | null;
     receivedAt: number;
     lastStatusAt: number;
+    createdAt: number;
+    updatedAt: number;
     saleNote: string | null;
     adminNote: string | null;
   };
