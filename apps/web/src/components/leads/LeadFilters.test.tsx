@@ -5,27 +5,56 @@ import { LeadFilters } from './LeadFilters';
 
 vi.mock('@/hooks/useSales', () => ({
   useMarketingUsers: () => ({ data: { users: [] }, isLoading: false }),
+  useSalesWithLoad: () => ({
+    data: { sales: [{ id: 'sale-1', displayName: 'Sale Mot', branchId: null, activeLeadCount: 0 }] },
+    isLoading: false,
+  }),
+}));
+
+vi.mock('@/hooks/useLeadSources', () => ({
+  useLeadSources: () => ({ data: [{ id: 'fb_ads', name: 'FB Ads', icon: null, sortOrder: 1, active: true }] }),
 }));
 
 describe('LeadFilters', () => {
-  it('toggles unassigned filter via the Sale select', async () => {
+  it('applies unassigned filter via the dialog Sale select', async () => {
     const onChange = vi.fn();
     render(<LeadFilters value={{}} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }));
     const saleSelect = screen.getByDisplayValue('Tất cả Sale');
     await userEvent.selectOptions(saleSelect, 'unassigned');
-    expect(onChange).toHaveBeenCalledWith({ unassigned: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ unassigned: true }));
   });
 
-  it('renders the unassigned option as selected when value is true', () => {
-    render(<LeadFilters value={{ unassigned: true }} onChange={vi.fn()} />);
-    expect(screen.getByDisplayValue('Chưa gán')).toBeInTheDocument();
+  it('applies a specific sale filter via the dialog', async () => {
+    const onChange = vi.fn();
+    render(<LeadFilters value={{}} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }));
+    await userEvent.selectOptions(screen.getByDisplayValue('Tất cả Sale'), 'sale-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ saleId: 'sale-1' }));
   });
 
-  it('clears unassigned to undefined when reverting to "Tất cả Sale"', async () => {
+  it('shows a chip for active filters and clears it on X', async () => {
     const onChange = vi.fn();
     render(<LeadFilters value={{ unassigned: true }} onChange={onChange} />);
-    const saleSelect = screen.getByDisplayValue('Chưa gán');
-    await userEvent.selectOptions(saleSelect, '');
-    expect(onChange).toHaveBeenCalledWith({ unassigned: undefined });
+    expect(screen.getByText('Sale: Chưa gán')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Bỏ lọc Sale: Chưa gán' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ unassigned: undefined }));
+  });
+
+  it('clears every filter except nothing with Xoá tất cả', async () => {
+    const onChange = vi.fn();
+    render(<LeadFilters value={{ status: 'contacted', q: 'abc' }} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
+    expect(onChange).toHaveBeenCalledWith({});
+  });
+
+  it('updates q from the quick search input', async () => {
+    const onChange = vi.fn();
+    render(<LeadFilters value={{}} onChange={onChange} />);
+    await userEvent.type(screen.getByPlaceholderText('Tìm SĐT/tên...'), 'a');
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ q: 'a' }));
   });
 });

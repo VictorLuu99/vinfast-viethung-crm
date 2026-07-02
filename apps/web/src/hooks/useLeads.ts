@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 export interface LeadListItem {
@@ -37,6 +37,48 @@ export function useLeadsList(filters: Record<string, string | number | undefined
     queryKey: ['leads', Object.fromEntries(params)],
     queryFn: () => api.get<LeadsListResponse>(`/leads?${params.toString()}`),
   });
+}
+
+export const LEADS_PAGE_SIZE = 50;
+
+function buildLeadsParams(filters: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) {
+    if (v !== undefined && v !== '') params.set(k, String(v));
+  }
+  return params;
+}
+
+export function useLeadsInfinite(filters: Record<string, string | number | undefined>) {
+  const params = buildLeadsParams(filters);
+  return useInfiniteQuery({
+    queryKey: ['leads', 'infinite', Object.fromEntries(params)],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      params.set('page', String(pageParam));
+      params.set('pageSize', String(LEADS_PAGE_SIZE));
+      return api.get<LeadsListResponse>(`/leads?${params.toString()}`);
+    },
+    getNextPageParam: (lastPage) => {
+      const { page, pageSize, total } = lastPage.pagination;
+      return page * pageSize < total ? page + 1 : undefined;
+    },
+  });
+}
+
+/** Fetch every page of the current filter set (API caps pageSize at 100) — used for full Excel export. */
+export async function fetchAllLeads(filters: Record<string, string | number | undefined>) {
+  const all: LeadListItem[] = [];
+  const pageSize = 100;
+  for (let page = 1; ; page++) {
+    const params = buildLeadsParams(filters);
+    params.set('page', String(page));
+    params.set('pageSize', String(pageSize));
+    const res = await api.get<LeadsListResponse>(`/leads?${params.toString()}`);
+    all.push(...res.leads);
+    if (res.leads.length < pageSize || all.length >= res.pagination.total) break;
+  }
+  return all;
 }
 
 export function useLeadDetail(id: string | null) {

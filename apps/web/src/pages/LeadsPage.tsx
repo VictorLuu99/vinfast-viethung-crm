@@ -1,54 +1,75 @@
-import { useState } from 'react';
-import { useLeadsList } from '@/hooks/useLeads';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLeadsInfinite, fetchAllLeads } from '@/hooks/useLeads';
 import { LeadList } from '@/components/leads/LeadList';
-import { LeadFilters } from '@/components/leads/LeadFilters';
+import { LeadFilters, type LeadFilterValues } from '@/components/leads/LeadFilters';
 import { CreateLeadDialog } from '@/components/leads/CreateLeadDialog';
 import { ImportLeadsDialog } from '@/components/leads/ImportLeadsDialog';
 import { LeadDetailDrawer } from '@/components/leads/LeadDetailDrawer';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { Download } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { exportLeadsToExcel } from '@/lib/export';
 
 export function LeadsPage() {
   const { user } = useAuth();
-  const [filters, setFilters] = useState<{
-    status?: string;
-    priority?: string;
-    q?: string;
-    unassigned?: boolean;
-    mktId?: string;
-    shift?: string;
-  }>({});
+  const [filters, setFilters] = useState<LeadFilterValues>({});
   const [openId, setOpenId] = useState<string | null>(null);
-  const leads = useLeadsList({
+  const [exporting, setExporting] = useState(false);
+  const queryFilters = {
     ...filters,
     unassigned: filters.unassigned ? '1' : undefined,
-    page: 1,
-    pageSize: 50,
     sort: 'newest',
-  });
+  };
+  const leads = useLeadsInfinite(queryFilters);
+
+  const items = useMemo(
+    () => (leads.data ? leads.data.pages.flatMap((p) => p.leads) : []),
+    [leads.data],
+  );
+  const total = leads.data?.pages[0]?.pagination.total ?? 0;
+
+  // Lazy loading: khi sentinel cuối danh sách lọt vào viewport thì tải trang kế tiếp.
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && leads.hasNextPage && !leads.isFetchingNextPage) {
+          leads.fetchNextPage();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [leads.hasNextPage, leads.isFetchingNextPage, leads.fetchNextPage]);
 
   const canCreate = !!user;
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const all = await fetchAllLeads(queryFilters);
+      exportLeadsToExcel(all, `leads-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Lead</h1>
         <div className="flex flex-wrap gap-2">
-          {leads.data && leads.data.leads.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                exportLeadsToExcel(
-                  leads.data!.leads,
-                  `leads-${new Date().toISOString().slice(0, 10)}.xlsx`,
-                )
-              }
-            >
-              <Download className="mr-1.5 h-4 w-4" />
-              <span className="hidden sm:inline">Xuất Excel</span>
+          {items.length > 0 && (
+            <Button variant="outline" size="sm" disabled={exporting} onClick={handleExport}>
+              {exporting ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-1.5 h-4 w-4" />
+              )}
+              <span className="hidden sm:inline">{exporting ? 'Đang xuất…' : 'Xuất Excel'}</span>
               <span className="sm:hidden">Excel</span>
             </Button>
           )}
@@ -75,7 +96,24 @@ export function LeadsPage() {
         </div>
       )}
       {leads.isError && <p className="text-destructive">Lỗi tải danh sách.</p>}
-      {leads.data && <LeadList items={leads.data.leads} onOpen={setOpenId} />}
+      {leads.data && (
+        <>
+          <LeadList items={items} onOpen={setOpenId} />
+          <div ref={sentinelRef} />
+          {leads.isFetchingNextPage && (
+            <div className="flex items-center justify-center gap-2 py-3 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Đang tải thêm…
+            </div>
+          )}
+          {items.length > 0 && (
+            <p className="text-center text-xs text-muted-foreground">
+              Đã hiển thị {items.length}/{total} lead
+              {leads.hasNextPage && !leads.isFetchingNextPage ? ' — cuộn xuống để xem thêm' : ''}
+            </p>
+          )}
+        </>
+      )}
       <LeadDetailDrawer leadId={openId} onClose={() => setOpenId(null)} />
     </div>
   );
