@@ -54,18 +54,63 @@ export function parseStatus(raw: string | null | undefined): LeadStatus | undefi
 }
 
 /**
+ * Detect the US-locale Excel mis-parse signature on a "Ngày nhận" column: dates the user
+ * typed as d/m with day ≤ 12 get converted by Excel into real date cells in m/d order
+ * (serial numbers), while day > 12 stays as text because month 13+ is invalid. When one
+ * column mixes serial dates with unambiguous d/m text, every serial has day/month swapped.
+ */
+export function detectSwappedSerialDates(rawValues: unknown[]): boolean {
+  let hasSerial = false;
+  let hasDmText = false;
+  for (const raw of rawValues) {
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0 && raw < 100000) {
+      hasSerial = true;
+    } else if (typeof raw === 'string') {
+      const m = raw.trim().match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
+      if (m && Number(m[1]) > 12 && Number(m[2]) <= 12) hasDmText = true;
+    }
+    if (hasSerial && hasDmText) return true;
+  }
+  return false;
+}
+
+/** Swap day↔month on a ms-epoch UTC-midnight timestamp when the swap yields a valid date. */
+function swapDayMonthUtc(ms: number): number {
+  const d = new Date(ms);
+  const day = d.getUTCDate();
+  const month = d.getUTCMonth() + 1;
+  if (day > 12) return ms; // day can't become a month
+  const swapped = Date.UTC(d.getUTCFullYear(), day - 1, month);
+  return new Date(swapped).getUTCDate() === month ? swapped : ms; // guard day overflow
+}
+
+/**
  * Parse a spreadsheet "Ngày nhận" value into a ms-epoch timestamp.
  * Supports Excel serial day numbers and d/m/yyyy or d-m-yyyy strings (Vietnamese order).
  * Returns undefined when unparseable (caller lets the server default to now).
+ *
+ * `swapSerialDayMonth` (from detectSwappedSerialDates) corrects serial dates that Excel
+ * mis-parsed in US m/d order. Independently, a serial date in the future is impossible for
+ * "ngày nhận" — when swapping day/month brings it into the past, we prefer the swap.
  */
-export function parseReceivedAt(raw: unknown): number | undefined {
+export function parseReceivedAt(
+  raw: unknown,
+  swapSerialDayMonth = false,
+  now: number = Date.now(),
+): number | undefined {
   if (raw === null || raw === undefined || raw === '') return undefined;
 
   // Excel stores dates as serial numbers (days since 1899-12-30).
   if (typeof raw === 'number' && Number.isFinite(raw)) {
     if (raw > 0 && raw < 100000) {
       const ms = Math.round((raw - 25569) * 86400 * 1000); // 25569 = days from 1899-12-30 to epoch
-      return ms > 0 ? ms : undefined;
+      if (ms <= 0) return undefined;
+      if (swapSerialDayMonth) return swapDayMonthUtc(ms);
+      if (ms > now) {
+        const swapped = swapDayMonthUtc(ms);
+        if (swapped <= now) return swapped;
+      }
+      return ms;
     }
     // Already a ms-epoch-ish number.
     return raw > 1_000_000_000_000 ? raw : undefined;
@@ -77,10 +122,12 @@ export function parseReceivedAt(raw: unknown): number | undefined {
   // d/m/yyyy or d-m-yyyy (also accepts d/m/yy)
   const m = str.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
   if (m) {
-    const day = Number(m[1]);
-    const month = Number(m[2]);
+    let day = Number(m[1]);
+    let month = Number(m[2]);
     let year = Number(m[3]);
     if (year < 100) year += 2000;
+    // "5/28/2026" can only be US m/d — month 28 is impossible, day 5 is a valid month.
+    if (month > 12 && day <= 12) [day, month] = [month, day];
     if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
     const d = new Date(year, month - 1, day);
     const ms = d.getTime();

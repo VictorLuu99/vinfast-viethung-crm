@@ -112,7 +112,9 @@ export function createLeadsRepo(db: AppDb) {
         .from(leads)
         .innerJoin(customers, eq(leads.customerId, customers.id))
         .where(clauses.length ? and(...clauses) : undefined)
-        .orderBy(orderCol)
+        // Secondary key keeps OFFSET pagination stable when many leads share the same
+        // receivedAt (bulk imports) — without it pages can repeat/skip rows.
+        .orderBy(orderCol, desc(leads.id))
         .limit(filters.pageSize)
         .offset(offset);
 

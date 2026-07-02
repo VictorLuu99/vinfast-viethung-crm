@@ -13,6 +13,7 @@ import { STATUS_LABELS } from './status';
 import {
   parseStatus,
   parseReceivedAt,
+  detectSwappedSerialDates,
   parseSource,
   parsePriority,
   matchVehicles,
@@ -199,22 +200,23 @@ export function ImportLeadsDialog() {
   );
 
   // Derive structured values per row whenever rows or reference data change.
-  const derived = useMemo<DerivedRow[]>(
-    () =>
-      rows.map((r) => {
-        const vehicle = matchVehicles(r.rawVehicle, activeModels);
-        return {
-          sourceId: parseSource(r.rawSource, sourceList),
-          priority: parsePriority(r.rawPriority),
-          status: parseStatus(r.rawStatus),
-          receivedAt: parseReceivedAt(r.rawReceivedAt),
-          vehicleModelIds: vehicle.vehicleModelIds,
-          vehicleNote: vehicle.vehicleNote,
-          matchedSaleId: matchSale(r.saleNameHint, matchSalePool),
-        };
-      }),
-    [rows, activeModels, sourceList, matchSalePool],
-  );
+  const derived = useMemo<DerivedRow[]>(() => {
+    // Column-level signature: serial date cells mixed with d/m text (day > 12) means
+    // Excel mis-parsed the d ≤ 12 dates in US m/d order — swap them back.
+    const swapSerialDates = detectSwappedSerialDates(rows.map((r) => r.rawReceivedAt));
+    return rows.map((r) => {
+      const vehicle = matchVehicles(r.rawVehicle, activeModels);
+      return {
+        sourceId: parseSource(r.rawSource, sourceList),
+        priority: parsePriority(r.rawPriority),
+        status: parseStatus(r.rawStatus),
+        receivedAt: parseReceivedAt(r.rawReceivedAt, swapSerialDates),
+        vehicleModelIds: vehicle.vehicleModelIds,
+        vehicleNote: vehicle.vehicleNote,
+        matchedSaleId: matchSale(r.saleNameHint, matchSalePool),
+      };
+    });
+  }, [rows, activeModels, sourceList, matchSalePool]);
 
   // Auto-fill rowSaleIds: prefer the sale matched from the sheet, else the least-loaded default.
   useEffect(() => {

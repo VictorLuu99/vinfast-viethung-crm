@@ -3,11 +3,17 @@ import {
   normalizeVi,
   parseStatus,
   parseReceivedAt,
+  detectSwappedSerialDates,
   parseSource,
   parsePriority,
   matchVehicles,
   matchSale,
 } from './leadImport';
+
+/** Excel serial day for a UTC date (days since 1899-12-30). */
+function excelSerial(y: number, m: number, d: number) {
+  return Date.UTC(y, m - 1, d) / 86_400_000 + 25569;
+}
 
 describe('normalizeVi', () => {
   it('strips diacritics, lowercases, collapses whitespace', () => {
@@ -63,6 +69,50 @@ describe('parseReceivedAt', () => {
     expect(parseReceivedAt('99/99/2026')).toBeUndefined();
     // yyyy/m/d is NOT d/m and NOT strict ISO → rejected rather than mis-parsed as m/d
     expect(parseReceivedAt('2026/6/1')).toBeUndefined();
+  });
+
+  it('swaps day/month on serials when the sheet signature says Excel mis-parsed m/d', () => {
+    // User typed 12/5/2026 (12 May); US-locale Excel stored Dec 5 as a date cell.
+    const ms = parseReceivedAt(excelSerial(2026, 12, 5), true)!;
+    const d = new Date(ms);
+    expect([d.getUTCMonth(), d.getUTCDate()]).toEqual([4, 12]); // May 12
+  });
+
+  it('leaves serials with day > 12 alone even when swapping is on', () => {
+    const ms = parseReceivedAt(excelSerial(2026, 5, 28), true)!;
+    const d = new Date(ms);
+    expect([d.getUTCMonth(), d.getUTCDate()]).toEqual([4, 28]); // May 28 unchanged
+  });
+
+  it('swaps a future serial date into the past even without the signature', () => {
+    const now = Date.UTC(2026, 6, 2); // "today" = 2 Jul 2026
+    const ms = parseReceivedAt(excelSerial(2026, 12, 5), false, now)!;
+    const d = new Date(ms);
+    expect([d.getUTCMonth(), d.getUTCDate()]).toEqual([4, 12]); // Dec 5 → May 12
+  });
+
+  it('keeps a past serial date as-is without the signature', () => {
+    const now = Date.UTC(2026, 6, 2);
+    const ms = parseReceivedAt(excelSerial(2026, 5, 6), false, now)!;
+    const d = new Date(ms);
+    expect([d.getUTCMonth(), d.getUTCDate()]).toEqual([4, 6]); // May 6 unchanged
+  });
+
+  it('reads month>12 slash text as US m/d (the only valid reading)', () => {
+    const ms = parseReceivedAt('5/28/2026')!;
+    const d = new Date(ms);
+    expect([d.getMonth(), d.getDate()]).toEqual([4, 28]); // May 28
+  });
+});
+
+describe('detectSwappedSerialDates', () => {
+  it('detects serial dates mixed with unambiguous d/m text', () => {
+    expect(detectSwappedSerialDates([excelSerial(2026, 12, 5), '15/5/2026', ''])).toBe(true);
+  });
+  it('stays off for all-serial or all-text columns', () => {
+    expect(detectSwappedSerialDates([excelSerial(2026, 5, 6), excelSerial(2026, 6, 1)])).toBe(false);
+    expect(detectSwappedSerialDates(['15/5/2026', '1/6/2026'])).toBe(false);
+    expect(detectSwappedSerialDates([])).toBe(false);
   });
 });
 
