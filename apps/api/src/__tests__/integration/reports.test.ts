@@ -18,6 +18,31 @@ describe('reports API', () => {
     expect(body.sourceDistribution).toBeInstanceOf(Array);
     expect(body.branchComparison).toBeInstanceOf(Array);
     expect(body.followUp).toBeDefined();
+    // Without a date filter, KPI totals are all-time and must match the charts.
+    const statusTotal = body.statusDistribution.reduce(
+      (sum: number, s: { count: number }) => sum + s.count,
+      0,
+    );
+    expect(body.totals.totalLeads).toBe(statusTotal);
+    const purchased =
+      body.statusDistribution.find((s: { status: string }) => s.status === 'purchased')?.count ?? 0;
+    expect(body.totals.closed).toBe(purchased);
+  });
+
+  it('GET /reports/dashboard with dateFrom/dateTo scopes totals to the window', async () => {
+    const { app, env, seeds } = await setupTestApp();
+    const future = Date.now() + 365 * 24 * 60 * 60 * 1000;
+    const res = await authedFetch(
+      app,
+      env,
+      seeds.superAdmin.id,
+      `/api/v1/reports/dashboard?dateFrom=${future}&dateTo=${future + 1000}`,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.totals.totalLeads).toBe(0);
+    expect(body.totals.closed).toBe(0);
+    expect(body.totals.closeRate).toBe(0);
   });
 
   it('GET /reports/dashboard for admin is scoped to own branch', async () => {

@@ -11,11 +11,15 @@ export interface MetricsResult {
   uncontacted: number;
 }
 
+/**
+ * windowStart/windowEnd = null → all-time: newLeads counts every lead and
+ * closed counts by status (not closedAt), matching the dashboard charts.
+ */
 export async function computeMetrics(
   db: AppDb,
   branchId: string | null,
-  windowStart: number,
-  windowEnd: number,
+  windowStart: number | null,
+  windowEnd: number | null,
 ): Promise<MetricsResult> {
   const branchFilter = branchId ? eq(leads.branchId, branchId) : undefined;
 
@@ -27,12 +31,17 @@ export async function computeMetrics(
     return Number(result[0]?.c ?? 0);
   };
 
-  const newLeads = await count([gte(leads.receivedAt, windowStart), lt(leads.receivedAt, windowEnd)]);
-  const closed = await count([
-    eq(leads.status, 'purchased'),
-    gte(leads.closedAt, windowStart),
-    lt(leads.closedAt, windowEnd),
-  ]);
+  const windowed = windowStart !== null && windowEnd !== null;
+  const newLeads = windowed
+    ? await count([gte(leads.receivedAt, windowStart!), lt(leads.receivedAt, windowEnd!)])
+    : await count([]);
+  const closed = windowed
+    ? await count([
+        eq(leads.status, 'purchased'),
+        gte(leads.closedAt, windowStart!),
+        lt(leads.closedAt, windowEnd!),
+      ])
+    : await count([eq(leads.status, 'purchased')]);
   const hotUnresolved = await count([
     eq(leads.priority, 'hot'),
     sql`${leads.status} NOT IN ('purchased','lost','closing','deposit','installment')`,

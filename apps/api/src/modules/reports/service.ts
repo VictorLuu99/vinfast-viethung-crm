@@ -25,16 +25,17 @@ export async function getDashboard(
   const repo = createReportsRepo(db);
   const branchId = scopeBranch(actor, query.branchId);
 
+  // No date filter → all-time totals, consistent with the charts below.
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const dateFrom = query.dateFrom ?? monthStart;
-  const dateTo = query.dateTo ?? todayStart + DAY_MS;
+  const hasRange = query.dateFrom !== undefined || query.dateTo !== undefined;
+  const dateFrom = hasRange ? (query.dateFrom ?? 0) : null;
+  const dateTo = hasRange ? (query.dateTo ?? todayStart + DAY_MS) : null;
 
   const totals = await computeMetrics(db, branchId ?? null, dateFrom, dateTo);
 
-  const allLeadsCount = totals.newLeads || 1;
-  const closeRate = ((totals.closed / allLeadsCount) * 100).toFixed(1);
+  const closeRate =
+    totals.newLeads > 0 ? ((totals.closed / totals.newLeads) * 100).toFixed(1) : '0';
 
   const statusDist = await repo.statusDistribution(branchId);
   const sourceDist = await repo.sourceDistribution(branchId);
